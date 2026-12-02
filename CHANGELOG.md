@@ -6,6 +6,12 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Fixed
+
+- `DeleteTenant` waits for a deletion that takes longer than one request
+  (removing the organisation's network can) instead of reporting a
+  failure; it still returns blockers at once.
+
 ### Added
 
 - `platform` package: a client for the RSO Cloud platform API.

@@ -310,3 +310,79 @@ func TestTenantCreationQuotaAndTheLimit(t *testing.T) {
 		t.Errorf("the token was renewed after a refused creation: %d sign-ins", g.signIns)
 	}
 }
+
+func TestDeleteTenantWaitsForADeletionThatOutlastsTheRequest(t *testing.T) {
+	g := newTenantGateway(t)
+	defer func(wait, poll time.Duration) { tenantDeleteWait, tenantDeletePoll = wait, poll }(tenantDeleteWait, tenantDeletePoll)
+	tenantDeleteWait, tenantDeletePoll = 2*time.Second, 10*time.Millisecond
+
+	var mu sync.Mutex
+	gone := false
+	g.answer = func(call tenantCall) (any, map[string]any, string) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case strings.Contains(call.Query, "deleteTenant"):
+			// Another deletion is running: a conflict without blockers.
+			return nil, map[string]any{"code": CodeConflict}, "This organisation is already being deleted"
+		case strings.Contains(call.Query, "tenantStatus"):
+			if gone {
+				return nil, map[string]any{"code": "NOT_FOUND"}, "No such organisation"
+			}
+			gone = true
+			return status(TenantReady, true, ""), nil, ""
+		}
+		return nil, nil, ""
+	}
+	if err := g.serviceAccount(t).DeleteTenant(context.Background(), "t-1", "Acme"); err != nil {
+		t.Fatalf("want the wait to end in success, got %v", err)
+	}
+}
+
+func TestDeleteTenantWaitsAfterARequestTimeout(t *testing.T) {
+	g := newTenantGateway(t)
+	defer func(wait, poll time.Duration) { tenantDeleteWait, tenantDeletePoll = wait, poll }(tenantDeleteWait, tenantDeletePoll)
+	tenantDeleteWait, tenantDeletePoll = 2*time.Second, 10*time.Millisecond
+	g.answer = func(call tenantCall) (any, map[string]any, string) {
+		if strings.Contains(call.Query, "deleteTenant") {
+			time.Sleep(200 * time.Millisecond)
+			return map[string]any{"deleteTenant": true}, nil, ""
+		}
+		return nil, map[string]any{"code": "NOT_FOUND"}, "No such organisation"
+	}
+	c := g.serviceAccount(t, WithHTTPClient(&http.Client{Timeout: 50 * time.Millisecond}))
+	if err := c.DeleteTenant(context.Background(), "t-1", "Acme"); err != nil {
+		t.Fatalf("want the timeout followed by a successful wait, got %v", err)
+	}
+}
+
+func TestDeleteTenantGivesUpWaitingWithTheOriginalError(t *testing.T) {
+	g := newTenantGateway(t)
+	defer func(wait, poll time.Duration) { tenantDeleteWait, tenantDeletePoll = wait, poll }(tenantDeleteWait, tenantDeletePoll)
+	tenantDeleteWait, tenantDeletePoll = 50*time.Millisecond, 10*time.Millisecond
+	g.answer = func(call tenantCall) (any, map[string]any, string) {
+		if strings.Contains(call.Query, "deleteTenant") {
+			return nil, map[string]any{"code": CodeConflict}, "This organisation is already being deleted"
+		}
+		return status(TenantReady, true, ""), nil, ""
+	}
+	err := g.serviceAccount(t).DeleteTenant(context.Background(), "t-1", "Acme")
+	if !IsConflict(err) {
+		t.Fatalf("want the conflict back after the wait, got %v", err)
+	}
+}
+
+func TestDeleteTenantDoesNotWaitOnBlockers(t *testing.T) {
+	g := newTenantGateway(t)
+	statusCalls := 0
+	g.answer = func(call tenantCall) (any, map[string]any, string) {
+		if strings.Contains(call.Query, "tenantStatus") {
+			statusCalls++
+		}
+		return nil, map[string]any{"code": CodeConflict, "blockers": []map[string]any{{"kind": "BUCKETS", "count": 1, "names": []string{"a"}, "message": "1 bucket: a"}}}, "holds resources"
+	}
+	err := g.serviceAccount(t).DeleteTenant(context.Background(), "t-1", "Acme")
+	if !IsConflict(err) || TenantBlockers(err) == nil || statusCalls != 0 {
+		t.Fatalf("err = %v, status calls = %d", err, statusCalls)
+	}
+}

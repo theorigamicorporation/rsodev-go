@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"time"
 )
 
@@ -251,8 +252,55 @@ func (c *Client) DeleteTenant(ctx context.Context, id, confirm string) error {
 	if id == "" {
 		return errNoTenant
 	}
-	return c.ForTenant(id).Do(ctx, `mutation($id: ID!, $confirm: String!) { deleteTenant(id: $id, confirm: $confirm) }`,
+	err := c.ForTenant(id).Do(ctx, `mutation($id: ID!, $confirm: String!) { deleteTenant(id: $id, confirm: $confirm) }`,
 		map[string]any{"id": id, "confirm": confirm}, nil)
+	if err == nil || ctx.Err() != nil || !deletionMayStillRun(err) {
+		return err
+	}
+	// Removing the organisation's network can take longer than one request
+	// may (the HTTP client's timeout), and the platform carries on after the
+	// client stops waiting; a second call then hears that a deletion is
+	// already running. Either way, wait for the organisation to be gone.
+	return c.waitUntilDeleted(ctx, id, err)
+}
+
+// deletionMayStillRun is true when the platform may still be deleting: the
+// request timed out, or the answer is a conflict without blockers (another
+// deletion of the same organisation is running).
+func deletionMayStillRun(err error) bool {
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return true
+	}
+	return IsConflict(err) && TenantBlockers(err) == nil
+}
+
+// tenantDeleteWait bounds how long DeleteTenant waits for a deletion that
+// is still running; tenantDeletePoll is how often it looks.
+var (
+	tenantDeleteWait = 10 * time.Minute
+	tenantDeletePoll = 5 * time.Second
+)
+
+// waitUntilDeleted polls until the organisation is no longer found. It
+// returns cause when the wait ends first, so the caller sees why it did not
+// finish.
+func (c *Client) waitUntilDeleted(ctx context.Context, id string, cause error) error {
+	deadline := time.Now().Add(tenantDeleteWait)
+	for {
+		_, err := c.TenantStatus(ctx, id)
+		if IsNotFound(err) {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return cause
+		}
+		select {
+		case <-ctx.Done():
+			return cause
+		case <-time.After(tenantDeletePoll):
+		}
+	}
 }
 
 // TenantDeletionBlockers returns what stops DeleteTenant for the
