@@ -19,6 +19,17 @@ type TokenSource interface {
 	Token(ctx context.Context) (string, error)
 }
 
+// Renewer is a TokenSource that can replace its access token before it
+// expires. What an access token allows is fixed when it is issued (the
+// organisations it lists, for one), so a change to that needs a new token.
+type Renewer interface {
+	Renew(ctx context.Context) error
+}
+
+// ErrTokenNotRenewable means the client holds an access token it was handed
+// and cannot get another one itself.
+var ErrTokenNotRenewable = errors.New("platform: the access token cannot be renewed by this client")
+
 // ErrNotSignedIn means no usable credentials were configured.
 var ErrNotSignedIn = errors.New("platform: not signed in")
 
@@ -300,6 +311,18 @@ func (s *ServiceAccountSource) Token(ctx context.Context) (string, error) {
 	return set.AccessToken, nil
 }
 
+// Renew implements Renewer: it signs in again now.
+func (s *ServiceAccountSource) Renew(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	set, err := s.OAuth.ServiceAccount(ctx, s.Name, s.Secret)
+	if err != nil {
+		return err
+	}
+	s.current = set
+	return nil
+}
+
 // WorkloadIdentitySource signs in with the token in TokenFile and renews
 // the access token shortly before it expires. The file is read again for
 // every exchange, because whoever projects it also rotates it.
@@ -379,6 +402,28 @@ func (s *RefreshingSource) Token(ctx context.Context) (string, error) {
 		_ = s.Save(set)
 	}
 	return set.AccessToken, nil
+}
+
+// Renew implements Renewer: it trades the refresh token for a new set now.
+func (s *RefreshingSource) Renew(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Set.RefreshToken == "" {
+		return ErrTokenNotRenewable
+	}
+	set, err := s.OAuth.Refresh(ctx, s.Set.RefreshToken)
+	if err != nil {
+		var refused *OAuthError
+		if errors.As(err, &refused) {
+			return ErrSessionExpired
+		}
+		return err
+	}
+	s.Set = set
+	if s.Save != nil {
+		_ = s.Save(set)
+	}
+	return nil
 }
 
 // ErrSessionExpired means the stored sign-in can no longer be renewed.

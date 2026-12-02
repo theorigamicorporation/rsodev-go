@@ -21,7 +21,7 @@ const (
 )
 
 // Version is the version of this SDK, sent in the User-Agent header.
-const Version = "0.4.0"
+const Version = "0.5.0"
 
 type config struct {
 	endpoint, tokenURL, clientID  string
@@ -147,6 +147,19 @@ func (c *Client) baseURL() string {
 
 // Token returns a valid access token, signing in or renewing as needed.
 func (c *Client) Token(ctx context.Context) (string, error) { return c.tokens.Token(ctx) }
+
+// RenewToken replaces the access token now instead of when it expires. Use
+// it after something changed what the caller may do, such as joining an
+// organisation: a token says what its bearer could do when it was issued.
+// It returns ErrTokenNotRenewable for a client that was handed a ready
+// token (WithAccessToken) or a TokenSource that is not a Renewer.
+func (c *Client) RenewToken(ctx context.Context) error {
+	renewer, ok := c.tokens.(Renewer)
+	if !ok {
+		return ErrTokenNotRenewable
+	}
+	return renewer.Renew(ctx)
+}
 
 // userAgent is the SDK's product token, after the caller's own when set.
 func (c *Client) userAgent() string {

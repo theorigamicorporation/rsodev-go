@@ -326,6 +326,11 @@ input CreateTenantClusterInput {
   version: String
 }
 
+input CreateTenantInput {
+  name: String!
+  region: TenantRegion
+}
+
 input CreateTopicSubscriptionInput {
   filter: String
   queue: String
@@ -558,6 +563,7 @@ input Filter {
 }
 
 type IamPrincipal {
+  cluster: String
   effectivePermissions: [String!]!
   email: String
   id: ID!
@@ -784,6 +790,7 @@ type Mutation {
   createScheduledMessage(input: ScheduledMessageInput!): ScheduledMessage!
   createSecret(input: CreateSecretInput!): Secret
   createServiceAccount(input: CreateServiceAccountInput!): CreateServiceAccountPayload!
+  createTenant(input: CreateTenantInput!): Tenant!
   createTenantCluster(input: CreateTenantClusterInput!): TenantCluster!
   createTopic(name: String!): Topic!
   createTopicSubscription(input: CreateTopicSubscriptionInput!): TopicSubscription!
@@ -812,6 +819,7 @@ type Mutation {
   deleteSecret(name: String!): Boolean!
   deleteServiceAccount(id: ID!): Boolean!
   deleteSshKey(id: ID!): Boolean!
+  deleteTenant(confirm: String!, id: ID!): Boolean!
   deleteTenantCluster(confirm: String!, name: String!): Boolean!
   deleteTopic(name: String!): Boolean!
   deleteTopicSubscription(id: ID!): Boolean!
@@ -822,7 +830,7 @@ type Mutation {
   issueDockerRegistryCredentials(input: IssueDockerRegistryCredentialsInput!): DockerRegistryCredentials!
   purgeQueue(name: String!): Boolean!
   rebootInstance(vmid: Int!): Boolean!
-  registerDomain(domain: String!): Domain!
+  registerDomain(createZoneWhenVerified: Boolean, domain: String!): Domain!
   removeDomain(domain: String!): Boolean!
   removePostgresBackupSchedule(clusterId: ID, clusterName: String!, namespace: String): Boolean!
   removeTenantClusterPool(cluster: String!, pool: String!): TenantCluster!
@@ -1107,6 +1115,7 @@ type Query {
   queues: [Queue!]!
   queuesInfo: QueuesInfo!
   quota: [QuotaUsage!]!
+  ready: Boolean!
   resourceLabels(name: String, resourceType: String!): [ResourceLabels!]!
   resourceTypes: [ResourceType!]!
   scheduledJob(name: String!): ScheduledJob!
@@ -1123,6 +1132,8 @@ type Query {
   taskProgress(taskId: ID!): TaskProgress
   tenantCluster(name: String!): TenantCluster!
   tenantClusters: TenantClustersResult!
+  tenantDeletionBlockers: [TenantDeletionBlocker!]!
+  tenantStatus(id: ID!): TenantStatus!
   topicSubscriptions(queue: String, topic: String): [TopicSubscription!]!
   topics: [Topic!]!
   usage: UsageSummary!
@@ -1674,9 +1685,59 @@ type TenantClustersResult {
   total: Int!
 }
 
+type TenantDeletionBlocker {
+  count: Int
+  kind: String!
+  message: String!
+  names: [String!]!
+}
+
+enum TenantLifecycleState {
+  FAILED
+  NOT_SET_UP
+  READY
+  SETTING_UP
+}
+
 enum TenantRegion {
   BG_CENTRAL_1
   EU_WEST_1
+}
+
+enum TenantSiteSetupPart {
+  BACKUP_STORAGE
+  HYPERVISOR_GROUP
+  KUBERNETES_NAMESPACE
+  NETWORK
+  SERVICE_ACCOUNT
+}
+
+type TenantSiteSetupPartStatus {
+  detail: String
+  error: String
+  part: TenantSiteSetupPart!
+  state: TenantSiteSetupState!
+  taskId: ID
+}
+
+enum TenantSiteSetupState {
+  FAILED
+  IN_PROGRESS
+  MISSING
+  NOT_APPLICABLE
+  READY
+  UNKNOWN
+}
+
+type TenantStatus {
+  id: ID!
+  message: String
+  name: String!
+  parts: [TenantSiteSetupPartStatus!]!
+  ready: Boolean!
+  region: TenantRegion!
+  selectable: Boolean!
+  state: TenantLifecycleState!
 }
 
 enum TenantUserRole {

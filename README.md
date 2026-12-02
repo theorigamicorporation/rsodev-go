@@ -128,6 +128,51 @@ c, err := platform.New(platform.WithTenant("my-tenant"), platform.WithAccessToke
 
 The client cannot renew it.
 
+## Organisations
+
+An organisation (a tenant; the console also calls it a cloud project) is
+what everything else lives in. A client without `WithTenant` can create one,
+wait until the platform has set it up, and go on working in it:
+
+```go
+c, err := platform.New(platform.WithServiceAccount(name, secret)) // no tenant yet
+if err != nil {
+	log.Fatal(err)
+}
+tenant, err := c.CreateTenant(ctx, "Acme", platform.RegionBGCentral1)
+if err != nil {
+	log.Fatal(err)
+}
+status, err := c.WaitForTenant(ctx, tenant.ID, platform.WaitOptions{})
+if err != nil {
+	log.Fatal(err) // a *TenantNotReadyError says which part of the setup failed
+}
+if !status.Selectable {
+	log.Fatal("sign in again: this access token was issued before the organisation existed")
+}
+acme := c.ForTenant(tenant.ID)
+_, err = acme.CreateBucket(ctx, "assets")
+```
+
+- Names are not unique. The id `CreateTenant` returns identifies the
+  organisation; keep it.
+- `WaitForTenant` polls every three seconds for up to ten minutes unless
+  `WaitOptions` or the context say otherwise. `TenantStatus` asks once.
+- **An access token lists the organisations its bearer belonged to when it
+  was issued.** The token that created an organisation cannot act in it.
+  `CreateTenant` and `WaitForTenant` renew the token when the sign-in allows
+  it (a service account, a person's session); `TenantStatus.Selectable` says
+  whether tenant-scoped calls will work, and `RenewToken` renews on demand.
+  A client built with `WithAccessToken` has to be given a new token.
+  `TenantStatus` and `WaitForTenant` themselves work with either token.
+- `DeleteTenant(ctx, id, confirm)` deletes an organisation that holds nothing
+  any more; `confirm` repeats its name. The platform never deletes customer
+  resources for you: while the organisation still holds anything the call is
+  refused with a conflict, and `platform.TenantBlockers(err)` (or
+  `TenantDeletionBlockers` beforehand) lists what is in the way. Deleting is
+  switched off on platforms that have not enabled it (`KindUnavailable`).
+  A deletion that stopped half way is finished by calling it again.
+
 ## What it covers
 
 | Product | Operations |
@@ -154,6 +199,7 @@ The client cannot renew it.
 Operations marked preview are not switched on everywhere yet: where they are
 not, `ExposuresAvailable` and `DomainsAvailable` answer false and the other
 calls fail with `NOT_CONFIGURED`.
+| Organisations | `CreateTenant`, `GetTenant`, `ListTenants`, `TenantStatus`, `WaitForTenant`, `DeleteTenant`, `TenantDeletionBlockers`, `ForTenant` |
 | Account | `Me`, `Permissions`, `Quota`, `PlatformEvents` |
 | AI models | `ListAIModels`, `Chat` (streaming) |
 

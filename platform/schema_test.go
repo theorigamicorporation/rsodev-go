@@ -86,6 +86,13 @@ func everyOperation(ctx context.Context, c *Client) {
 	_, _ = c.CostEstimate(ctx, EstimateInput{Instances: []EstimateItem{{VCPU: 2, RAMGB: 4, DiskGB: 20, Count: 1}}, Apps: []EstimateItem{{VCPU: 1, RAMGB: 1}}, Postgres: []EstimateItem{{VCPU: 1, RAMGB: 2, DiskGB: 10, Count: 2}}})
 	_, _ = c.PlatformEvents(ctx)
 
+	_, _ = c.CreateTenant(ctx, "Acme", RegionBGCentral1)
+	_, _ = c.ListTenants(ctx)
+	_, _ = c.GetTenant(ctx, "t-1")
+	_, _ = c.TenantStatus(ctx, "t-1")
+	_ = c.DeleteTenant(ctx, "t-1", "Acme")
+	_, _ = c.TenantDeletionBlockers(ctx, "t-1")
+
 	app := AppInput{Name: "web", Metadata: &AppMetadata{Labels: []KeyValue{{Key: "k", Value: "v"}}}, Template: AppTemplate{
 		Metadata: &AppTemplateMetadata{Annotations: []KeyValue{{Key: "k", Value: "v"}}},
 		Spec: AppSpec{

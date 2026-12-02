@@ -41,6 +41,17 @@ follows [Semantic Versioning](https://semver.org/).
   refused input reads `... (VALIDATION_ERROR): ttl: <reason>` instead of the
   general message alone.
 
+- Organisations: `CreateTenant`, `GetTenant`, `ListTenants`, `TenantStatus`,
+  `WaitForTenant` (with `TenantNotReadyError`), `DeleteTenant`,
+  `TenantDeletionBlockers` and `TenantBlockers`. They work on a client
+  without a tenant. They need a platform that offers `tenantStatus` and
+  `deleteTenant`.
+- `Client.ForTenant`: a client for another organisation that shares the
+  sign-in.
+- `Client.RenewToken` and the `Renewer` interface: replace the access token
+  now, for example after joining an organisation. `ServiceAccountSource` and
+  `RefreshingSource` implement it; `ErrTokenNotRenewable` otherwise.
+
 ### Changed
 
 - The module now needs Go 1.25 or newer.
