@@ -96,7 +96,9 @@ func (c *Client) CreateTenant(ctx context.Context, name, region string) (*Tenant
 	var out struct {
 		Tenant Tenant `json:"createTenant"`
 	}
-	err := c.Do(ctx, `mutation($input: CreateTenantInput!) { createTenant(input: $input) { id name region myRoles } }`,
+	// Sent without a tenant, whatever the client is scoped to: creating an
+	// organisation is not an act in another one.
+	err := c.ForTenant("").Do(ctx, `mutation($input: CreateTenantInput!) { createTenant(input: $input) { id name region myRoles } }`,
 		map[string]any{"input": input}, &out)
 	if err != nil {
 		return nil, err

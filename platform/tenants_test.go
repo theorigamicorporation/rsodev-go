@@ -92,13 +92,14 @@ func TestCreateTenantWorksWithoutATenantAndRenewsTheToken(t *testing.T) {
 		}
 		return map[string]any{"createTenant": map[string]any{"id": "t-1", "name": "Acme", "region": RegionEUWest1, "myRoles": []string{"ADMIN"}}}, nil, ""
 	}
-	c := g.serviceAccount(t)
+	// Scoped to another organisation: the creation still names none.
+	c := g.serviceAccount(t, WithTenant("other"))
 	tenant, err := c.CreateTenant(context.Background(), "Acme", RegionEUWest1)
 	if err != nil || tenant.ID != "t-1" || tenant.Roles[0] != "ADMIN" {
 		t.Fatalf("%+v, %v", tenant, err)
 	}
 	if g.calls[0].HasTenant {
-		t.Error("X-Tenant was sent by a client without a tenant")
+		t.Errorf("X-Tenant %q was sent with the creation", g.calls[0].Tenant)
 	}
 	if g.signIns != 2 {
 		t.Fatalf("the token was not renewed after the organisation was created: %d sign-ins", g.signIns)
