@@ -41,7 +41,7 @@ follows [Semantic Versioning](https://semver.org/).
   refused input reads `... (VALIDATION_ERROR): ttl: <reason>` instead of the
   general message alone.
 
-- Organisations: `CreateTenant`, `GetTenant`, `ListTenants`, `TenantStatus`,
+- Organisations: `CreateTenant`, `TenantCreationQuota`, `GetTenant`, `ListTenants`, `TenantStatus`,
   `WaitForTenant` (with `TenantNotReadyError`), `DeleteTenant`,
   `TenantDeletionBlockers` and `TenantBlockers`. They work on a client
   without a tenant. They need a platform that offers `tenantStatus` and

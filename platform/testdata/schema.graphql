@@ -1132,6 +1132,7 @@ type Query {
   taskProgress(taskId: ID!): TaskProgress
   tenantCluster(name: String!): TenantCluster!
   tenantClusters: TenantClustersResult!
+  tenantCreationQuota: TenantCreationQuota!
   tenantDeletionBlockers: [TenantDeletionBlocker!]!
   tenantStatus(id: ID!): TenantStatus!
   topicSubscriptions(queue: String, topic: String): [TopicSubscription!]!
@@ -1683,6 +1684,11 @@ type TenantClusterToken {
 type TenantClustersResult {
   items: [TenantCluster!]!
   total: Int!
+}
+
+type TenantCreationQuota {
+  limit: Int
+  used: Int!
 }
 
 type TenantDeletionBlocker {

@@ -80,6 +80,10 @@ type TenantBlocker struct {
 // administrator. region is one of the Region constants; empty takes the
 // platform's default. It works on a client without a tenant.
 //
+// An account may have created only so many organisations at a time
+// (TenantCreationQuota): at the limit the platform refuses, and
+// IsQuotaExceeded reports true for the error.
+//
 // The organisation is set up in the background: wait with WaitForTenant
 // before creating anything in it. Names are not unique; the returned ID is
 // what identifies the organisation.
@@ -106,6 +110,28 @@ func (c *Client) CreateTenant(ctx context.Context, name, region string) (*Tenant
 	// Best effort: WaitForTenant and TenantStatus say whether it worked.
 	_ = c.RenewToken(ctx)
 	return &out.Tenant, nil
+}
+
+// TenantCreationQuota is how many organisations the caller has created and
+// may create.
+type TenantCreationQuota struct {
+	// Limit is the most the account may have at a time; nil means no limit.
+	Limit *int `json:"limit"`
+	// Used is how many organisations it created that still exist.
+	Used int `json:"used"`
+}
+
+// TenantCreationQuota returns the caller's limit on organisations it
+// creates and how many it has. It works on a client without a tenant. At
+// the limit CreateTenant fails with an error IsQuotaExceeded reports.
+func (c *Client) TenantCreationQuota(ctx context.Context) (*TenantCreationQuota, error) {
+	var out struct {
+		Quota TenantCreationQuota `json:"tenantCreationQuota"`
+	}
+	if err := c.ForTenant("").Do(ctx, `query { tenantCreationQuota { limit used } }`, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out.Quota, nil
 }
 
 // ListTenants returns the organisations the caller's access token lists. It

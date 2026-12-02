@@ -156,6 +156,9 @@ _, err = acme.CreateBucket(ctx, "assets")
 
 - Names are not unique. The id `CreateTenant` returns identifies the
   organisation; keep it.
+- An account may have created only so many organisations at a time.
+  `TenantCreationQuota` returns the limit and the count; at the limit
+  `CreateTenant` fails and `platform.IsQuotaExceeded(err)` is true.
 - `WaitForTenant` polls every three seconds for up to ten minutes unless
   `WaitOptions` or the context say otherwise. `TenantStatus` asks once.
 - **An access token lists the organisations its bearer belonged to when it
@@ -199,7 +202,7 @@ _, err = acme.CreateBucket(ctx, "assets")
 Operations marked preview are not switched on everywhere yet: where they are
 not, `ExposuresAvailable` and `DomainsAvailable` answer false and the other
 calls fail with `NOT_CONFIGURED`.
-| Organisations | `CreateTenant`, `GetTenant`, `ListTenants`, `TenantStatus`, `WaitForTenant`, `DeleteTenant`, `TenantDeletionBlockers`, `ForTenant` |
+| Organisations | `CreateTenant`, `TenantCreationQuota`, `GetTenant`, `ListTenants`, `TenantStatus`, `WaitForTenant`, `DeleteTenant`, `TenantDeletionBlockers`, `ForTenant` |
 | Account | `Me`, `Permissions`, `Quota`, `PlatformEvents` |
 | AI models | `ListAIModels`, `Chat` (streaming) |
 

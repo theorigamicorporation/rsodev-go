@@ -88,6 +88,7 @@ func everyOperation(ctx context.Context, c *Client) {
 
 	_, _ = c.CreateTenant(ctx, "Acme", RegionBGCentral1)
 	_, _ = c.ListTenants(ctx)
+	_, _ = c.TenantCreationQuota(ctx)
 	_, _ = c.GetTenant(ctx, "t-1")
 	_, _ = c.TenantStatus(ctx, "t-1")
 	_ = c.DeleteTenant(ctx, "t-1", "Acme")

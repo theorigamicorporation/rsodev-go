@@ -284,3 +284,29 @@ func TestRefreshingSourceRenews(t *testing.T) {
 		t.Fatalf("a session without a refresh token: %v", err)
 	}
 }
+
+func TestTenantCreationQuotaAndTheLimit(t *testing.T) {
+	g := newTenantGateway(t)
+	g.answer = func(call tenantCall) (any, map[string]any, string) {
+		if strings.Contains(call.Query, "tenantCreationQuota") {
+			return map[string]any{"tenantCreationQuota": map[string]any{"limit": 5, "used": 5}}, nil, ""
+		}
+		return nil, map[string]any{"code": CodeQuotaExceeded, "resource": "organisations", "used": 5, "limit": 5},
+			"Quota exceeded for organisations: this account has created 5 that still exist, the limit is 5"
+	}
+	c := g.serviceAccount(t, WithTenant("other"))
+	quota, err := c.TenantCreationQuota(context.Background())
+	if err != nil || quota.Limit == nil || *quota.Limit != 5 || quota.Used != 5 {
+		t.Fatalf("%+v, %v", quota, err)
+	}
+	if g.calls[0].HasTenant {
+		t.Error("the quota question was sent with a tenant")
+	}
+	_, err = c.CreateTenant(context.Background(), "Acme", "")
+	if !IsQuotaExceeded(err) || !strings.Contains(err.Error(), "the limit is 5") {
+		t.Fatalf("want a quota refusal with the limit, got %v", err)
+	}
+	if g.signIns != 1 {
+		t.Errorf("the token was renewed after a refused creation: %d sign-ins", g.signIns)
+	}
+}
