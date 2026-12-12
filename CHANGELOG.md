@@ -58,6 +58,13 @@ follows [Semantic Versioning](https://semver.org/).
   now, for example after joining an organisation. `ServiceAccountSource` and
   `RefreshingSource` implement it; `ErrTokenNotRenewable` otherwise.
 
+- Inference API keys: `ListAIAPIKeys`, `FindAIAPIKey`, `CreateAIAPIKey`
+  (with `AIAPIKeyInput`; the secret is in the answer once) and
+  `RevokeAIAPIKey`. A key may be limited to some models and may expire.
+- `GetAIModel`, and on `AIModel`: `Managed` (a model the platform provides
+  and keeps), `Description`, `ModifiedAt` and `Details` (family, parameter
+  size, quantization, format).
+
 ### Changed
 
 - The module now needs Go 1.25 or newer.

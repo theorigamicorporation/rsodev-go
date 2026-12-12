@@ -204,7 +204,8 @@ not, `ExposuresAvailable` and `DomainsAvailable` answer false and the other
 calls fail with `NOT_CONFIGURED`.
 | Organisations | `CreateTenant`, `TenantCreationQuota`, `GetTenant`, `ListTenants`, `TenantStatus`, `WaitForTenant`, `DeleteTenant`, `TenantDeletionBlockers`, `ForTenant` |
 | Account | `Me`, `Permissions`, `Quota`, `PlatformEvents` |
-| AI models | `ListAIModels`, `Chat` (streaming) |
+| AI models | `ListAIModels`, `GetAIModel`, `Chat` (streaming) |
+| Inference API keys | `ListAIAPIKeys`, `FindAIAPIKey`, `CreateAIAPIKey`, `RevokeAIAPIKey` |
 
 Anything else the API offers is one call away:
 

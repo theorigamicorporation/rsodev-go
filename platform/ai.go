@@ -8,16 +8,36 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // AIModel is a model the platform can run inference on.
 type AIModel struct {
-	Name         string   `json:"name"`
-	Size         float64  `json:"size"`
-	Status       string   `json:"status"`
-	Loaded       bool     `json:"loaded"`
-	Capabilities []string `json:"capabilities"`
+	Name string `json:"name"`
+	// Size is in bytes; zero when the platform does not publish it.
+	Size   float64 `json:"size"`
+	Status string  `json:"status"`
+	// Loaded says whether the model answers at once. A request for a model
+	// that is not loaded waits for it.
+	Loaded bool `json:"loaded"`
+	// Managed marks a model the platform provides and keeps: it is always
+	// available and cannot be added or removed by a tenant.
+	Managed      bool            `json:"managed"`
+	Description  string          `json:"description"`
+	ModifiedAt   *string         `json:"modifiedAt"`
+	Details      *AIModelDetails `json:"details"`
+	Capabilities []string        `json:"capabilities"`
 }
+
+// AIModelDetails describes the build of a model, where the platform knows it.
+type AIModelDetails struct {
+	Family            string `json:"family"`
+	ParameterSize     string `json:"parameterSize"`
+	QuantizationLevel string `json:"quantizationLevel"`
+	Format            string `json:"format"`
+}
+
+const aiModelFields = `name size status loaded managed description modifiedAt details { family parameterSize quantizationLevel format } capabilities`
 
 // ListAIModels lists the models available for inference.
 func (c *Client) ListAIModels(ctx context.Context) ([]AIModel, error) {
@@ -26,8 +46,113 @@ func (c *Client) ListAIModels(ctx context.Context) ([]AIModel, error) {
 			Items []AIModel `json:"items"`
 		} `json:"aiModels"`
 	}
-	err := c.Do(ctx, `query { aiModels { items { name size status loaded capabilities } } }`, nil, &out)
+	err := c.Do(ctx, `query { aiModels { items { `+aiModelFields+` } } }`, nil, &out)
 	return out.Models.Items, err
+}
+
+// GetAIModel returns one model by its name, such as "qwen3:8b".
+func (c *Client) GetAIModel(ctx context.Context, name string) (*AIModel, error) {
+	var out struct {
+		Model *AIModel `json:"aiModel"`
+	}
+	if err := c.Do(ctx, `query($name: String!) { aiModel(name: $name) { `+aiModelFields+` } }`, map[string]any{"name": name}, &out); err != nil {
+		return nil, err
+	}
+	if out.Model == nil {
+		return nil, notFound("AI model", name)
+	}
+	return out.Model, nil
+}
+
+// AIAPIKey is a static key for the inference routes. A client sends it as
+// "Authorization: Bearer <key>" (the api_key of a client library for the
+// chat completions format) or as "x-api-key". It belongs to the tenant,
+// works for inference only, and its usage is metered under its name.
+type AIAPIKey struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Preview is the start of the key, to tell keys apart. It is not a secret.
+	Preview string `json:"preview"`
+	// Models are the models the key may use; empty means every model. An
+	// entry with a tag is that model, one without is every tag of it.
+	Models     []string `json:"models"`
+	CreatedBy  string   `json:"createdBy"`
+	CreatedAt  string   `json:"createdAt"`
+	ExpiresAt  *string  `json:"expiresAt"`
+	LastUsedAt *string  `json:"lastUsedAt"`
+}
+
+// AIAPIKeySecret is a new key with its secret, which the platform shows
+// once and does not store.
+type AIAPIKeySecret struct {
+	APIKey AIAPIKey `json:"apiKey"`
+	Secret string   `json:"secret"`
+}
+
+// AIAPIKeyInput describes a key to create.
+type AIAPIKeyInput struct {
+	// Name is unique among the tenant's keys: lower-case letters, digits
+	// and dashes, at most 63 characters.
+	Name string
+	// Models restricts the key to these models; empty means every model.
+	Models []string
+	// ExpiresAt is when the key stops working; the zero time means never.
+	ExpiresAt time.Time
+}
+
+const aiAPIKeyFields = `id name preview models createdBy createdAt expiresAt lastUsedAt`
+
+// ListAIAPIKeys lists the tenant's inference keys. A revoked key is not
+// listed.
+func (c *Client) ListAIAPIKeys(ctx context.Context) ([]AIAPIKey, error) {
+	var out struct {
+		Keys []AIAPIKey `json:"aiApiKeys"`
+	}
+	err := c.Do(ctx, `query { aiApiKeys { `+aiAPIKeyFields+` } }`, nil, &out)
+	return out.Keys, err
+}
+
+// FindAIAPIKey looks a key up in the list by its id: nil without an error
+// when the tenant has no such key, or when it was revoked.
+func (c *Client) FindAIAPIKey(ctx context.Context, id string) (*AIAPIKey, error) {
+	keys, err := c.ListAIAPIKeys(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range keys {
+		if keys[i].ID == id {
+			return &keys[i], nil
+		}
+	}
+	return nil, nil
+}
+
+// CreateAIAPIKey creates an inference key. The secret is in the answer and
+// cannot be read again. A key cannot be changed afterwards: revoke it and
+// create another.
+func (c *Client) CreateAIAPIKey(ctx context.Context, in AIAPIKeyInput) (*AIAPIKeySecret, error) {
+	input := map[string]any{"name": in.Name}
+	if len(in.Models) > 0 {
+		input["models"] = in.Models
+	}
+	if !in.ExpiresAt.IsZero() {
+		input["expiresAt"] = in.ExpiresAt.UTC().Format(time.RFC3339)
+	}
+	var out struct {
+		Created AIAPIKeySecret `json:"createAiApiKey"`
+	}
+	if err := c.Do(ctx, `mutation($input: CreateAiApiKeyInput!) { createAiApiKey(input: $input) { secret apiKey { `+aiAPIKeyFields+` } } }`,
+		map[string]any{"input": input}, &out); err != nil {
+		return nil, err
+	}
+	return &out.Created, nil
+}
+
+// RevokeAIAPIKey revokes a key by its id: it stops working at once and its
+// name is free again. Revoking a key that is already gone is a not-found
+// error.
+func (c *Client) RevokeAIAPIKey(ctx context.Context, id string) error {
+	return c.Do(ctx, `mutation($id: ID!) { revokeAiApiKey(id: $id) }`, map[string]any{"id": id}, nil)
 }
 
 // ChatMessage is one turn of a conversation.

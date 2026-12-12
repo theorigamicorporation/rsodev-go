@@ -6,12 +6,34 @@ input AddSshKeyInput {
   publicKey: String!
 }
 
+type AiApiKey {
+  createdAt: DateTime!
+  createdBy: String!
+  expiresAt: DateTime
+  id: ID!
+  lastUsedAt: DateTime
+  models: [String!]!
+  name: String!
+  preview: String!
+}
+
 type AiModel {
   capabilities: [String!]!
+  description: String
+  details: AiModelDetails
   loaded: Boolean!
+  managed: Boolean!
+  modifiedAt: DateTime
   name: String!
   size: Float!
   status: AiModelStatus!
+}
+
+type AiModelDetails {
+  family: String
+  format: String
+  parameterSize: String
+  quantizationLevel: String
 }
 
 type AiModelListResult {
@@ -237,6 +259,12 @@ type CostEstimateLine {
   unitPrice: Float!
 }
 
+input CreateAiApiKeyInput {
+  expiresAt: DateTime
+  models: [String!]
+  name: String!
+}
+
 input CreateBucketNotificationInput {
   bucket: String!
   events: [BucketEvent!]!
@@ -340,6 +368,11 @@ input CreateTopicSubscriptionInput {
 input CreateVolumeInput {
   name: String!
   sizeGb: Int!
+}
+
+type CreatedAiApiKey {
+  apiKey: AiApiKey!
+  secret: String!
 }
 
 type Database {
@@ -769,6 +802,7 @@ type Mutation {
   addSshKey(input: AddSshKeyInput!): SshKey!
   addTenantClusterPool(cluster: String!, pool: TenantClusterPoolInput!): TenantCluster!
   backupPostgresCluster(clusterId: ID, clusterName: String!, namespace: String): BackupEntry!
+  createAiApiKey(input: CreateAiApiKeyInput!): CreatedAiApiKey!
   createApp(clusterId: ID, input: AppInput!): App!
   createBucket(name: String!): Bucket!
   createBucketNotification(input: CreateBucketNotificationInput!): BucketNotification!
@@ -840,6 +874,7 @@ type Mutation {
   resizeInstanceDisk(input: ResizeInstanceDiskInput!): Boolean!
   restorePostgresCluster(clusterId: ID, input: RestorePostgresClusterInput!, namespace: String): PostgresCluster!
   resumeQueueWebhook(name: String!): QueueWebhook!
+  revokeAiApiKey(id: ID!): Boolean!
   revokePermissions(permissions: [String!]!, username: String!): IamPrincipal!
   rotateServiceAccountToken(id: ID!): RotateServiceAccountTokenPayload!
   runScheduledJob(name: String!): ScheduledJobRun!
@@ -961,6 +996,7 @@ type PostgresBackupOverview {
   available: Boolean!
   backups: [BackupEntry!]!
   enabled: Boolean!
+  managed: Boolean!
   retention: String
   schedule: PostgresBackupSchedule
   window: PostgresRecoveryWindow!
@@ -1068,6 +1104,8 @@ type ProductUsage {
 }
 
 type Query {
+  aiApiKeys: [AiApiKey!]!
+  aiModel(name: String!): AiModel
   aiModels(list: List): AiModelListResult!
   app(clusterId: ID, name: String!, namespace: String): App
   appLogs(clusterId: ID, container: String, name: String!, namespace: String, pod: String, previous: Boolean, sinceSeconds: Int, tailLines: Int): AppLogs!

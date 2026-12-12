@@ -301,5 +301,9 @@ func everyOperation(ctx context.Context, c *Client) {
 	_ = c.DeleteKubernetesCluster(ctx, "k")
 
 	_, _ = c.ListAIModels(ctx)
+	_, _ = c.GetAIModel(ctx, "qwen3:8b")
+	_, _ = c.ListAIAPIKeys(ctx)
+	_, _ = c.CreateAIAPIKey(ctx, AIAPIKeyInput{Name: "ci", Models: []string{"qwen3"}, ExpiresAt: time.Now().Add(time.Hour)})
+	_ = c.RevokeAIAPIKey(ctx, "abc")
 	_, _ = c.WaitForTask(ctx, "task", time.Millisecond)
 }
