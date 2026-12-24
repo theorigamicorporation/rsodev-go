@@ -8,9 +8,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- `UpdateApp` with an empty, non-nil `AppContainer.Env` removes the app's
-  variables. The empty list was left out of the request, which keeps them; nil
-  still does.
+- `UpdateApp`: an empty, non-nil list (variables, ports, mounts, volumes, pull
+  secrets, labels, annotations) removes what the app has. It was left out of
+  the request, which keeps it; nil still does.
+- Errors about an answer that cannot be read no longer quote its data.
 - `DeleteTenant` waits for a deletion that takes longer than one request
   (removing the organisation's network can) instead of reporting a
   failure; it still returns blockers at once.
