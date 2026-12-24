@@ -55,6 +55,7 @@ type AiModelUsage {
 type App {
   annotations: [Label!]
   creationTimestamp: String
+  deleting: Boolean!
   metadata: AppMetadata!
   name: String!
   namespace: String!
@@ -63,6 +64,8 @@ type App {
 }
 
 type AppContainer {
+  args: [String!]!
+  command: [String!]!
   env: [EnvVar!]
   image: String!
   name: String
@@ -72,10 +75,14 @@ type AppContainer {
 }
 
 input AppContainerInput {
+  args: [String!]
+  command: [String!]
   env: [EnvVarInput!]
   image: String!
+  livenessProbe: ContainerProbeInput
   name: String
   ports: [ContainerPortInput!]
+  readinessProbe: ContainerProbeInput
   resources: ResourceRequirementsInput
   securityContext: SecurityContextInput
   volumeMounts: [VolumeMountInput!]
@@ -92,6 +99,7 @@ input AppInput {
   metadata: AppMetadataInput
   name: String!
   template: AppTemplateInput!
+  visibility: AppVisibility
 }
 
 type AppListResult {
@@ -148,6 +156,11 @@ input AppTemplateSpecInput {
   containers: [AppContainerInput!]!
   imagePullSecrets: [ImagePullSecretInput!]
   volumes: [AppVolumeSourceInput!]
+}
+
+enum AppVisibility {
+  PRIVATE
+  PUBLIC
 }
 
 type AppVolumeSource {
@@ -222,6 +235,87 @@ type BucketNotification {
   topic: String
 }
 
+input BucketObjectLockInput {
+  defaultRetentionDays: Int
+}
+
+type Cache {
+  createdAt: String
+  diskGb: Int
+  evictionPolicy: CacheEvictionPolicy!
+  host: String!
+  id: ID!
+  majorVersion: Int!
+  memoryMb: Int!
+  name: String!
+  passwordKey: String!
+  persistent: Boolean!
+  port: Int!
+  secretName: String!
+  status: CacheStatus!
+  statusMessage: String!
+  urlKey: String!
+  usableMemoryMb: Int!
+  username: String!
+  vcpu: Float!
+  version: String!
+}
+
+enum CacheEvictionPolicy {
+  ALLKEYS_LFU
+  ALLKEYS_LRU
+  ALLKEYS_RANDOM
+  NOEVICTION
+  VOLATILE_LFU
+  VOLATILE_LRU
+  VOLATILE_RANDOM
+  VOLATILE_TTL
+}
+
+type CacheMemory {
+  limitMb: Int!
+  usedMb: Float
+}
+
+type CacheOptions {
+  available: Boolean!
+  defaultEvictionPolicy: CacheEvictionPolicy!
+  evictionPolicies: [CacheEvictionPolicy!]!
+  maxDiskGb: Int!
+  sizes: [CacheSize!]!
+  versions: [CacheVersion!]!
+}
+
+type CacheSize {
+  memoryMb: Int!
+  minDiskGb: Int!
+  usableMemoryMb: Int!
+  usableMemoryMbPersistent: Int!
+  vcpu: Float!
+}
+
+enum CacheStatus {
+  DELETING
+  FAILING
+  INCOMPLETE
+  OUT_OF_MEMORY
+  OVER_BUDGET
+  READY
+  STARTING
+  UNSCHEDULABLE
+}
+
+type CacheVersion {
+  isDefault: Boolean!
+  majorVersion: Int!
+  version: String!
+}
+
+type CachesResult {
+  items: [Cache!]!
+  total: Int!
+}
+
 input CapabilitiesInput {
   add: [String!]
   drop: [String!]
@@ -247,6 +341,24 @@ type ContainerPort {
 input ContainerPortInput {
   containerPort: Int!
   name: String
+}
+
+input ContainerProbeInput {
+  failureThreshold: Int
+  initialDelaySeconds: Int
+  path: String
+  periodSeconds: Int
+  port: Int
+  successThreshold: Int
+  timeoutSeconds: Int
+  type: ContainerProbeType!
+}
+
+enum ContainerProbeType {
+  HTTP
+  NONE
+  OTHER
+  TCP
 }
 
 type CostEstimate {
@@ -287,6 +399,15 @@ input CreateBucketNotificationInput {
   queue: String
   routingKey: String
   topic: String
+}
+
+input CreateCacheInput {
+  diskGb: Int
+  evictionPolicy: CacheEvictionPolicy
+  majorVersion: Int
+  memoryMb: Int!
+  name: String!
+  persistent: Boolean
 }
 
 input CreateDnsRecordInput {
@@ -338,7 +459,11 @@ input CreateInstanceInput {
 
 input CreateMiddlewareInput {
   basicAuth: IngressMiddlewareBasicAuthInput
+  compress: IngressMiddlewareCompressInput
+  headers: IngressMiddlewareHeadersInput
+  ipAllowList: IngressMiddlewareIpAllowListInput
   name: String!
+  rateLimit: IngressMiddlewareRateLimitInput
   redirectRegex: IngressMiddlewareRedirectRegexInput
   redirectScheme: IngressMiddlewareRedirectSchemeInput
   stripPrefix: IngressMiddlewareStripPrefixInput
@@ -436,8 +561,10 @@ type DnsRecord {
 enum DnsRecordType {
   A
   AAAA
+  CAA
   CNAME
   MX
+  SRV
   TXT
 }
 
@@ -680,6 +807,11 @@ input ImagePullSecretInput {
   name: String!
 }
 
+enum IngressFrameOptions {
+  DENY
+  SAMEORIGIN
+}
+
 type IngressMiddleware {
   basicAuth: IngressMiddlewareBasicAuth
   name: String!
@@ -698,9 +830,44 @@ input IngressMiddlewareBasicAuthInput {
   username: String!
 }
 
+input IngressMiddlewareCompressInput {
+  minResponseBodyBytes: Int
+}
+
+input IngressMiddlewareCorsInput {
+  allowCredentials: Boolean
+  allowHeaders: [String!]
+  allowMethods: [String!]
+  allowOrigins: [String!]!
+  exposeHeaders: [String!]
+  maxAgeSeconds: Int
+}
+
+input IngressMiddlewareHeaderInput {
+  name: String!
+  value: String
+}
+
+input IngressMiddlewareHeadersInput {
+  cors: IngressMiddlewareCorsInput
+  request: [IngressMiddlewareHeaderInput!]
+  response: [IngressMiddlewareHeaderInput!]
+  security: IngressMiddlewareSecurityHeadersInput
+}
+
+input IngressMiddlewareIpAllowListInput {
+  sourceRanges: [String!]!
+}
+
 type IngressMiddlewareListResult {
   items: [IngressMiddleware!]!
   total: Int!
+}
+
+input IngressMiddlewareRateLimitInput {
+  average: Int!
+  burst: Int
+  periodSeconds: Int
 }
 
 type IngressMiddlewareRedirectRegex {
@@ -727,6 +894,17 @@ input IngressMiddlewareRedirectSchemeInput {
   scheme: String!
 }
 
+input IngressMiddlewareSecurityHeadersInput {
+  contentSecurityPolicy: String
+  contentTypeNosniff: Boolean
+  frameOptions: IngressFrameOptions
+  hstsIncludeSubdomains: Boolean
+  hstsPreload: Boolean
+  hstsSeconds: Int
+  permissionsPolicy: String
+  referrerPolicy: String
+}
+
 type IngressMiddlewareStripPrefix {
   prefixes: [String!]!
 }
@@ -737,6 +915,10 @@ input IngressMiddlewareStripPrefixInput {
 
 enum IngressMiddlewareType {
   basicAuth
+  compress
+  headers
+  ipAllowList
+  rateLimit
   redirectRegex
   redirectScheme
   stripPrefix
@@ -758,6 +940,7 @@ type Instance {
   config: InstanceConfig!
   cpu: Float
   cpus: Int
+  deleting: Boolean!
   externalServices: [ExternalService!]
   maxdisk: Float
   maxmem: Float
@@ -950,6 +1133,7 @@ type MetricAlertRule {
 }
 
 input MetricAlertRuleInput {
+  channelIds: [ID!]
   durationMinutes: Int!
   enabled: Boolean
   kind: MetricAlertKind!
@@ -995,8 +1179,9 @@ type Mutation {
   backupPostgresCluster(clusterId: ID, clusterName: String!, namespace: String): BackupEntry!
   createAiApiKey(input: CreateAiApiKeyInput!): CreatedAiApiKey!
   createApp(clusterId: ID, input: AppInput!): App!
-  createBucket(name: String!): Bucket!
+  createBucket(name: String!, objectLock: BucketObjectLockInput): Bucket!
   createBucketNotification(input: CreateBucketNotificationInput!): BucketNotification!
+  createCache(input: CreateCacheInput!): Cache!
   createDnsRecord(input: CreateDnsRecordInput!): DnsRecord!
   createDnsZone(domain: String!): DnsZone!
   createDockerRegistry(input: CreateDockerRegistryInput!): DockerRegistry!
@@ -1026,6 +1211,7 @@ type Mutation {
   deleteApp(clusterId: ID, name: String!, namespace: String): Boolean!
   deleteBucket(name: String!): Boolean!
   deleteBucketNotification(bucket: String!, id: ID!): Boolean!
+  deleteCache(name: String!): Boolean!
   deleteDnsRecord(id: ID!): Boolean!
   deleteDnsZone(confirm: String!, name: String!): Boolean!
   deleteDockerRegistry(name: String!): Boolean!
@@ -1072,10 +1258,12 @@ type Mutation {
   renameSshKey(id: ID!, name: String!): SshKey!
   resizeInstance(input: ResizeInstanceInput!): Boolean!
   resizeInstanceDisk(input: ResizeInstanceDiskInput!): Boolean!
+  restartCache(name: String!): Cache!
   restorePostgresCluster(clusterId: ID, input: RestorePostgresClusterInput!, namespace: String): PostgresCluster!
   resumeQueueWebhook(name: String!): QueueWebhook!
   revokeAiApiKey(id: ID!): Boolean!
   revokePermissions(permissions: [String!]!, username: String!): IamPrincipal!
+  rotateCachePassword(name: String!): Cache!
   rotateServiceAccountToken(id: ID!): RotateServiceAccountTokenPayload!
   runScheduledJob(name: String!): ScheduledJobRun!
   runScheduledMessage(name: String!): ScheduledMessage!
@@ -1093,6 +1281,7 @@ type Mutation {
   tenantClusterToken(name: String!, ttlSeconds: Int!): TenantClusterToken!
   unexposeHost(host: String!, namespace: String): Boolean!
   updateApp(clusterId: ID, input: AppInput!): App!
+  updateCache(input: UpdateCacheInput!): Cache!
   updateDnsRecord(id: ID!, input: UpdateDnsRecordInput!): DnsRecord!
   updateIamRole(input: IamRoleInput!): IamRole!
   updateInstanceBackupSchedule(input: UpdateInstanceBackupScheduleInput!): InstanceBackupSchedule!
@@ -1106,6 +1295,11 @@ type Mutation {
   updateSecret(input: UpdateSecretInput!): Secret!
   upgradeTenantCluster(cluster: String!, version: String!): TenantCluster!
   verifyDomain(domain: String!): Domain!
+  createWorker(input: WorkerInput!): Worker!
+  deleteWorker(name: String!): Boolean!
+  restartWorker(name: String!): Worker!
+  setWorkerPaused(name: String!, paused: Boolean!): Worker!
+  updateWorker(input: WorkerInput!): Worker!
 }
 
 type MyUser {
@@ -1243,6 +1437,7 @@ input PostgresBackupScheduleInput {
 
 type PostgresCluster {
   creationTimestamp: String
+  deleting: Boolean!
   metadata: PostgresClusterMetadata
   name: String!
   namespace: String!
@@ -1274,6 +1469,7 @@ input PostgresClusterMetadataInput {
 
 type PostgresClusterSpec {
   instances: Int!
+  majorVersion: Int
   resources: ResourceRequirements
   storage: Storage!
 }
@@ -1281,6 +1477,7 @@ type PostgresClusterSpec {
 input PostgresClusterSpecInput {
   backupConfig: BackupInput
   instances: Int!
+  majorVersion: Int
   postgresql: PostgresConfigInput
   resources: ResourceRequirementsInput
   storage: StorageInput!
@@ -1291,6 +1488,7 @@ type PostgresClusterStatus {
   phase: String
   readyInstances: Int
   url: String
+  version: String
 }
 
 input PostgresConfigInput {
@@ -1338,6 +1536,10 @@ type Query {
   apps(clusterId: ID, namespace: String): AppListResult!
   bucketNotifications(bucket: String): [BucketNotification!]!
   buckets: [Bucket!]!
+  cache(name: String!): Cache!
+  cacheMemory(name: String!): CacheMemory!
+  cacheOptions: CacheOptions!
+  caches: CachesResult!
   costEstimate(input: CostEstimateInput!): CostEstimate!
   dnsAvailable: Boolean!
   dnsRecord(id: ID!): DnsRecord!
@@ -1410,11 +1612,16 @@ type Query {
   usage: UsageSummary!
   volumes(partial: Boolean): TenantVolumesResult!
   zone(id: ID!): Zone!
+  worker(name: String!): Worker!
+  workerLogs(name: String!, pod: String, previous: Boolean, sinceSeconds: Int, tailLines: Int): WorkerLogs!
+  workerOptions: WorkerOptions!
+  workers: WorkersResult!
 }
 
 type Queue {
   consumers: Int!
   createdAt: String
+  deleting: Boolean!
   messages: Float!
   messagesReady: Float!
   messagesUnacknowledged: Float!
@@ -1425,6 +1632,7 @@ type Queue {
 
 type QueueCredential {
   createdAt: String
+  deleting: Boolean!
   name: String!
   status: QueueObjectStatus!
 }
@@ -1606,6 +1814,7 @@ type ScheduledJob {
   concurrency: ScheduledJobConcurrency!
   cpu: Float!
   createdAt: String
+  deleting: Boolean!
   env: [ScheduledJobEnvVar!]!
   id: ID!
   image: String!
@@ -1928,7 +2137,8 @@ enum TenantClusterKubeconfigKind {
 }
 
 type TenantClusterLimits {
-  _: Boolean
+  maxDiskGb: Int!
+  minDiskGb: Int!
 }
 
 type TenantClusterOptions {
@@ -2058,6 +2268,7 @@ type TenantVolume {
   attached: Boolean
   createdAt: String
   deletable: Boolean!
+  deleting: Boolean!
   device: String
   id: ID!
   kind: TenantVolumeKind!
@@ -2084,6 +2295,7 @@ type TenantVolumesResult {
 
 type Topic {
   createdAt: String
+  deleting: Boolean!
   name: String!
   status: QueueObjectStatus!
   statusReason: String
@@ -2092,6 +2304,7 @@ type Topic {
 
 type TopicSubscription {
   createdAt: String
+  deleting: Boolean!
   filter: String!
   id: ID!
   status: QueueObjectStatus!
@@ -2101,6 +2314,12 @@ type TopicSubscription {
 }
 
 union TopicSubscriptionTarget = QueueSubscriptionTarget | WebhookSubscriptionTarget
+
+input UpdateCacheInput {
+  evictionPolicy: CacheEvictionPolicy
+  memoryMb: Int
+  name: String!
+}
 
 input UpdateDatabaseInput {
   clusterName: String!
@@ -2173,6 +2392,7 @@ input VolumeMountInput {
 }
 
 type VolumeReference {
+  cache: String
   size: String
   storage: String!
 }
@@ -2189,6 +2409,116 @@ input WebhookHeaderInput {
 
 type WebhookSubscriptionTarget {
   webhook: String!
+}
+
+type Worker {
+  args: [String!]!
+  command: [String!]!
+  cpu: Float!
+  createdAt: String
+  deleting: Boolean!
+  env: [WorkerEnvVar!]!
+  healthCheck: WorkerHealthCheck
+  id: ID!
+  image: String!
+  imagePullSecrets: [String!]!
+  memoryMb: Int!
+  name: String!
+  paused: Boolean!
+  problems: [WorkerProblem!]!
+  readyReplicas: Int!
+  replicas: Int!
+  restartedAt: String
+  restarts: Int!
+  status: WorkerStatus!
+}
+
+type WorkerEnvVar {
+  name: String!
+  secretKey: String
+  secretName: String
+  value: String
+}
+
+input WorkerEnvVarInput {
+  name: String!
+  secretKey: String
+  secretName: String
+  value: String
+}
+
+type WorkerHealthCheck {
+  command: [String!]!
+  failureThreshold: Int!
+  intervalSeconds: Int!
+  startDelaySeconds: Int!
+  timeoutSeconds: Int!
+}
+
+input WorkerHealthCheckInput {
+  command: [String!]!
+  failureThreshold: Int
+  intervalSeconds: Int
+  startDelaySeconds: Int
+  timeoutSeconds: Int
+}
+
+input WorkerInput {
+  args: [String!]
+  command: [String!]
+  cpu: Float!
+  env: [WorkerEnvVarInput!]
+  healthCheck: WorkerHealthCheckInput
+  image: String!
+  imagePullSecrets: [String!]
+  memoryMb: Int!
+  name: String!
+  replicas: Int
+}
+
+type WorkerLogs {
+  lines: [WorkloadLogLine!]!
+  truncated: Boolean!
+}
+
+type WorkerOptions {
+  available: Boolean!
+  maxCpu: Float!
+  maxMemoryMb: Int!
+  maxReplicas: Int!
+  minCpu: Float!
+  minMemoryMb: Int!
+}
+
+type WorkerProblem {
+  exitCode: Int
+  message: String!
+  reason: WorkerProblemReason!
+  replicas: Int!
+}
+
+enum WorkerProblemReason {
+  CANNOT_START
+  CRASH_LOOP
+  IMAGE_PULL
+  MISSING_SECRET
+  NO_CAPACITY
+  OUT_OF_MEMORY
+  QUOTA
+  REFUSED
+}
+
+enum WorkerStatus {
+  DEGRADED
+  FAILING
+  PAUSED
+  RUNNING
+  STARTING
+}
+
+type WorkersResult {
+  items: [Worker!]!
+  total: Int!
 }
 
 type WorkloadLogLine {

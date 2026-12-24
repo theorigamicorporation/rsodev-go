@@ -83,6 +83,14 @@ follows [Semantic Versioning](https://semver.org/).
   `SetNodePoolAutoscaling`), `KubernetesCluster.KubeconfigAvailable` and
   `GetKubernetesOptions`. Reading a cluster needs a platform that offers
   autoscaled pools.
+- Workers, containers that run all the time and serve no requests:
+  `GetWorkerOptions`, `ListWorkers`, `GetWorker`, `CreateWorker`,
+  `UpdateWorker`, `SetWorkerPaused`, `RestartWorker`, `WorkerLogs` and
+  `DeleteWorker`. `UpdateWorker` replaces the whole definition.
+- Caches (managed Valkey): `GetCacheOptions`, `ListCaches`, `GetCache`,
+  `GetCacheMemory`, `CreateCache`, `UpdateCache`, `RestartCache`,
+  `RotateCachePassword`, `DeleteCache` and `WaitCacheReady`. A cache names the
+  secret that holds its password; the API never returns the password.
 
 ### Changed
 
