@@ -8,6 +8,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `UpdateApp` with an empty, non-nil `AppContainer.Env` removes the app's
+  variables. The empty list was left out of the request, which keeps them; nil
+  still does.
 - `DeleteTenant` waits for a deletion that takes longer than one request
   (removing the organisation's network can) instead of reporting a
   failure; it still returns blockers at once.

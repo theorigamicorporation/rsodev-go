@@ -82,8 +82,10 @@ type PullSecret struct {
 
 // AppContainer is one container of an app.
 type AppContainer struct {
-	Image        string          `json:"image"`
-	Env          []EnvVar        `json:"env,omitempty"`
+	Image string `json:"image"`
+	// Env is the whole list of variables. In an update nil keeps those the
+	// app has, and an empty list removes them.
+	Env          []EnvVar        `json:"env,omitzero"`
 	Ports        []ContainerPort `json:"ports,omitempty"`
 	Resources    *Resources      `json:"resources,omitempty"`
 	VolumeMounts []VolumeMount   `json:"volumeMounts,omitempty"`
