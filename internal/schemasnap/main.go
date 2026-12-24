@@ -74,6 +74,10 @@ type schema struct {
 	Types            []fullType             `json:"types"`
 }
 
+// stillUsed are deprecated fields the SDK has not moved off yet. The platform
+// still answers them; take one out here when its document stops asking for it.
+var stillUsed = map[string]bool{"QueuesInfo.amqpHost": true, "QueuesInfo.amqpPort": true}
+
 var builtin = map[string]bool{"String": true, "Int": true, "Float": true, "Boolean": true, "ID": true}
 
 func main() {
@@ -123,8 +127,8 @@ func run(in, out, source string) error {
 		}
 	}
 
-	keep := func(m member) bool {
-		if m.IsDeprecated || guard.Refused(m.Name) != "" || guard.Refused(m.Type.named()) != "" {
+	keep := func(owner string, m member) bool {
+		if (m.IsDeprecated && !stillUsed[owner+"."+m.Name]) || guard.Refused(m.Name) != "" || guard.Refused(m.Type.named()) != "" {
 			return false
 		}
 		for _, arg := range m.Args {
@@ -145,7 +149,7 @@ func run(in, out, source string) error {
 		pruned := &fullType{Kind: t.Kind, Name: t.Name}
 		kept[name] = pruned
 		for _, f := range t.Fields {
-			if !keep(f) || !used[f.Name] {
+			if !keep(t.Name, f) || !used[f.Name] {
 				continue
 			}
 			pruned.Fields = append(pruned.Fields, f)
@@ -155,7 +159,7 @@ func run(in, out, source string) error {
 			}
 		}
 		for _, f := range t.InputFields {
-			if !keep(f) {
+			if !keep(t.Name, f) {
 				continue
 			}
 			pruned.InputFields = append(pruned.InputFields, f)

@@ -127,6 +127,33 @@ func everyOperation(ctx context.Context, c *Client) {
 	_ = c.ResizeInstanceDisk(ctx, 100, "scsi0", 40)
 	_ = c.DeleteInstance(ctx, 100)
 
+	_, _ = c.ListTasks(ctx)
+	rule := FirewallRule{Direction: FirewallIn, Action: FirewallAccept, Protocol: &[]string{FirewallTCP}[0], Source: &text, Dest: &text, DestPorts: &text, SourcePorts: &text, Comment: &text, Enabled: true}
+	policy := FirewallDrop
+	_, _ = c.GetInstanceFirewall(ctx, 100)
+	_, _ = c.SetInstanceFirewallOptions(ctx, 100, FirewallOptions{Enabled: &yes, PolicyIn: &policy, PolicyOut: &policy, Digest: &text})
+	_, _ = c.AddFirewallRule(ctx, 100, rule)
+	_, _ = c.UpdateFirewallRule(ctx, 100, 0, "abc", rule)
+	_, _ = c.DeleteFirewallRule(ctx, 100, 0, "abc")
+	_, _ = c.MoveFirewallRule(ctx, 100, 0, 1, "abc")
+	schedule := InstanceBackupScheduleInput{InstanceID: 100, Name: "nightly", Schedule: "30 2 * * *", KeepLast: 7, Enabled: true}
+	_, _ = c.ListInstanceBackupSchedules(ctx, 100)
+	_, _ = c.CreateInstanceBackupSchedule(ctx, schedule)
+	_, _ = c.UpdateInstanceBackupSchedule(ctx, "id", schedule)
+	_ = c.DeleteInstanceBackupSchedule(ctx, 100, "id")
+	_, _ = c.ListInstanceDisks(ctx)
+	_ = c.AttachInstanceVolume(ctx, 100, 20)
+	_ = c.DetachInstanceVolume(ctx, 100, "scsi1")
+	_ = c.DeleteInstanceVolume(ctx, 100, "unused0")
+	_ = c.MoveInstanceVolume(ctx, 100, "unused0", 101)
+
+	alert := MetricAlertRuleInput{Name: "cpu", Kind: AlertKindApp, ResourceID: "web", Metric: AlertCPUPercent, Threshold: 90, DurationMinutes: 5, Enabled: true}
+	_, _ = c.ListMetricAlertRules(ctx)
+	_, _ = c.GetMetricAlertRule(ctx, "id")
+	_, _ = c.CreateMetricAlertRule(ctx, alert)
+	_, _ = c.UpdateMetricAlertRule(ctx, "id", alert)
+	_ = c.DeleteMetricAlertRule(ctx, "id")
+
 	pg := PostgresClusterInput{Name: "db", Spec: PostgresSpec{Instances: 2, Storage: PostgresStorage{Size: "10Gi"}, Resources: &Resources{Requests: &ResourceList{CPU: &text}}}}
 	_, _ = c.ListPostgresClusters(ctx)
 	_, _ = c.GetPostgresCluster(ctx, "db")
@@ -290,7 +317,13 @@ func everyOperation(ctx context.Context, c *Client) {
 	pool := NodePool{Name: "workers", Replicas: 2, VCPU: 2, RAMGB: 4, DiskGB: 40}
 	_, _ = c.ListKubernetesClusters(ctx)
 	_, _ = c.GetKubernetesCluster(ctx, "k")
+	_, _ = c.GetKubernetesOptions(ctx)
 	_, _ = c.CreateKubernetesCluster(ctx, KubernetesClusterInput{Name: "k", Version: "v1", Pools: []NodePool{pool}})
+	bounds := &PoolAutoscaling{MinReplicas: 1, MaxReplicas: 5}
+	_, _ = c.CreateKubernetesCluster(ctx, KubernetesClusterInput{Name: "k", ControlPlane: &ControlPlane{Replicas: 3, VCPU: 2, RAMGB: 4, DiskGB: 30},
+		Pools: []NodePool{{Name: "burst", Replicas: 1, VCPU: 2, RAMGB: 4, DiskGB: 40, Autoscaling: bounds}}})
+	_, _ = c.SetNodePoolAutoscaling(ctx, "k", "burst", bounds)
+	_, _ = c.SetNodePoolAutoscaling(ctx, "k", "burst", nil)
 	_, _ = c.ScaleNodePool(ctx, "k", "workers", 3)
 	_, _ = c.AddNodePool(ctx, "k", pool)
 	_, _ = c.RemoveNodePool(ctx, "k", "workers")
