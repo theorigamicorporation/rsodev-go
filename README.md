@@ -181,7 +181,11 @@ _, err = acme.CreateBucket(ctx, "assets")
 | Product | Operations |
 |---|---|
 | Apps | `ListApps`, `GetApp`, `FindApp`, `CreateApp`, `UpdateApp`, `DeleteApp`, `AppLogs`, `WaitAppReady` |
-| Instances | `ListInstances`, `GetInstance`, `FindInstanceByName`, `ListInstanceTemplates`, `CreateInstance`, `CreateInstanceAndWait`, `StartInstance`, `StopInstance`, `RebootInstance`, `ResizeInstance`, `ResizeInstanceDisk`, `DeleteInstance`, `WaitInstanceStatus` |
+| Instances | `ListInstances`, `GetInstance`, `FindInstanceByName`, `ListInstanceTemplates`, `CreateInstance`, `CreateInstanceAndWait`, `StartInstance`, `StopInstance`, `RebootInstance`, `ResizeInstance`, `ResizeInstanceDisk`, `DeleteInstance`, `WaitInstanceStatus`; background tasks (`ListTasks`, `WaitForTask`) |
+| Instance disks | `ListInstanceDisks`, `AttachInstanceVolume`, `DetachInstanceVolume`, `MoveInstanceVolume`, `DeleteInstanceVolume` |
+| Instance firewall | `GetInstanceFirewall`, `SetInstanceFirewallOptions`, `AddFirewallRule`, `UpdateFirewallRule`, `MoveFirewallRule`, `DeleteFirewallRule` |
+| Instance backup schedules | `ListInstanceBackupSchedules`, `CreateInstanceBackupSchedule`, `UpdateInstanceBackupSchedule`, `DeleteInstanceBackupSchedule` |
+| Metric alerts | `ListMetricAlertRules`, `GetMetricAlertRule`, `CreateMetricAlertRule`, `UpdateMetricAlertRule`, `DeleteMetricAlertRule` |
 | PostgreSQL | `ListPostgresClusters`, `GetPostgresCluster`, `CreatePostgresCluster`, `UpdatePostgresCluster`, `DeletePostgresCluster`, `WaitPostgresClusterReady`, databases (`ListPostgresDatabases`, `CreatePostgresDatabase`, `UpdatePostgresDatabase`, `DeletePostgresDatabase`), backups (`GetPostgresBackups`, `EnablePostgresBackups`, `SetPostgresBackupSchedule`, `RemovePostgresBackupSchedule`, `BackupPostgresCluster`, `RestorePostgresCluster`) |
 | Object storage | `ListBuckets`, `FindBucket`, `CreateBucket`, `DeleteBucket`, `ObjectStorageInfo`, access keys (`ListStorageKeys`, `CreateStorageKey`, `DeleteStorageKey`), bucket notifications (`ListBucketNotifications`, `CreateBucketNotification`, `DeleteBucketNotification`) |
 | Queues and topics | `CreateQueue`, `ListQueues`, `GetQueue`, `PurgeQueue`, `DeleteQueue`, `CreateTopic`, `SubscribeQueue`, credentials, `Publish`, `PublishToTopic`, `Receive`, waiters |
@@ -192,7 +196,7 @@ _, err = acme.CreateBucket(ctx, "assets")
 | DNS | `DNSAvailable`, `ListDNSZones`, `ListDNSRecords`, `GetDNSRecord`, `CreateDNSRecord`, `CreateDNSRecordWith` (with a TTL), `UpdateDNSRecord`, `DeleteDNSRecord`; zones of your own (preview): `GetDNSZone`, `CreateDNSZone`, `DeleteDNSZone` |
 | Published hosts (preview) | `ExposuresAvailable`, `ListExposures`, `ExposuresPage`, `GetExposure`, `ExposeHost`, `UnexposeHost` |
 | Domains of your own (preview) | `DomainsAvailable`, `ListDomains`, `RegisterDomain`, `VerifyDomain`, `RemoveDomain` |
-| Kubernetes | `ListKubernetesClusters`, `GetKubernetesCluster`, `CreateKubernetesCluster`, `DeleteKubernetesCluster`, `ScaleNodePool`, `AddNodePool`, `RemoveNodePool`, `UpgradeKubernetesCluster`, `WaitKubernetesClusterReady`, `Kubeconfig`, `ClusterToken` |
+| Kubernetes | `GetKubernetesOptions`, `ListKubernetesClusters`, `GetKubernetesCluster`, `CreateKubernetesCluster`, `DeleteKubernetesCluster`, `ScaleNodePool`, `SetNodePoolAutoscaling`, `AddNodePool`, `RemoveNodePool`, `UpgradeKubernetesCluster`, `WaitKubernetesClusterReady`, `Kubeconfig`, `ClusterToken` |
 | Container registries | `ListRegistries`, `GetRegistry`, `CreateRegistry`, `DeleteRegistry`, `IssueRegistryCredentials` |
 | Secrets | `ListSecrets`, `GetSecret`, `CreateSecret`, `UpdateSecret`, `DeleteSecret` |
 | SSH keys | `ListSSHKeys`, `GetSSHKey`, `AddSSHKey`, `RenameSSHKey`, `DeleteSSHKey` |

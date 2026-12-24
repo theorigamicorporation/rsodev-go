@@ -65,6 +65,25 @@ follows [Semantic Versioning](https://semver.org/).
   and keeps), `Description`, `ModifiedAt` and `Details` (family, parameter
   size, quantization, format).
 
+- Instance firewall: `GetInstanceFirewall`, `SetInstanceFirewallOptions`,
+  `AddFirewallRule`, `UpdateFirewallRule`, `MoveFirewallRule` and
+  `DeleteFirewallRule`. A change names the version (digest) of the list it was
+  made from.
+- Instance disks: `ListInstanceDisks`, `AttachInstanceVolume`,
+  `DetachInstanceVolume`, `MoveInstanceVolume`, `DeleteInstanceVolume`. They
+  are queued; `ListTasks` lists the tenant's background tasks.
+- Instance backup schedules: `ListInstanceBackupSchedules`,
+  `CreateInstanceBackupSchedule`, `UpdateInstanceBackupSchedule`,
+  `DeleteInstanceBackupSchedule`.
+- Metric alert rules: `ListMetricAlertRules`, `GetMetricAlertRule`,
+  `CreateMetricAlertRule`, `UpdateMetricAlertRule`, `DeleteMetricAlertRule`.
+- Kubernetes clusters: the control plane's size
+  (`KubernetesClusterInput.ControlPlane`), autoscaled pools
+  (`NodePool.Autoscaling`, `NodeGroup.Autoscaling`,
+  `SetNodePoolAutoscaling`), `KubernetesCluster.KubeconfigAvailable` and
+  `GetKubernetesOptions`. Reading a cluster needs a platform that offers
+  autoscaled pools.
+
 ### Changed
 
 - The module now needs Go 1.25 or newer.

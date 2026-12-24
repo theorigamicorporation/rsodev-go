@@ -21,6 +21,7 @@ type AiModel {
   capabilities: [String!]!
   description: String
   details: AiModelDetails
+  digest: String!
   loaded: Boolean!
   managed: Boolean!
   modifiedAt: DateTime
@@ -64,6 +65,7 @@ type App {
 type AppContainer {
   env: [EnvVar!]
   image: String!
+  name: String
   ports: [ContainerPort]
   resources: ResourceRequirements
   volumeMounts: [VolumeMount!]
@@ -72,6 +74,7 @@ type AppContainer {
 input AppContainerInput {
   env: [EnvVarInput!]
   image: String!
+  name: String
   ports: [ContainerPortInput!]
   resources: ResourceRequirementsInput
   securityContext: SecurityContextInput
@@ -160,6 +163,11 @@ input AppVolumeSourceInput {
   secret: SecretVolumeSourceInput
 }
 
+input AttachInstanceVolumeInput {
+  sizeGb: Int!
+  vmid: Int!
+}
+
 type BackupEntry {
   clusterName: String
   creationTimestamp: String
@@ -217,6 +225,12 @@ type BucketNotification {
 input CapabilitiesInput {
   add: [String!]
   drop: [String!]
+}
+
+input ConfigMapKeySelectorInput {
+  key: String!
+  name: String!
+  optional: Boolean
 }
 
 input ConfigMapVolumeSourceInput {
@@ -300,17 +314,26 @@ input CreateIngressRouteInput {
   routes: [RouteInput!]!
 }
 
+input CreateInstanceBackupScheduleInput {
+  enabled: Boolean
+  keepLast: Int
+  name: String!
+  schedule: String!
+  vmid: Int!
+}
+
 input CreateInstanceInput {
   additionalVolumes: [VolumeInput!]
   cpus: Int!
   description: String
+  imageVmid: Int
   memory: Int!
   name: String!
   password: String
   rootDiskSize: Int
   sshKey: String
   sshKeyIds: [ID!]
-  templateVmId: String!
+  templateVmId: String
 }
 
 input CreateMiddlewareInput {
@@ -495,6 +518,9 @@ type EnvVarSource {
 }
 
 input EnvVarSourceInput {
+  configMapKeyRef: ConfigMapKeySelectorInput
+  fieldRef: ObjectFieldSelectorInput
+  resourceFieldRef: ResourceFieldSelectorInput
   secretKeyRef: SecretKeySelectorInput
 }
 
@@ -593,6 +619,24 @@ input Filter {
   max: Float
   min: Float
   stringEquals: String
+}
+
+enum FirewallAction {
+  ACCEPT
+  DROP
+  REJECT
+}
+
+enum FirewallDirection {
+  IN
+  OUT
+}
+
+enum FirewallProtocol {
+  ICMP
+  ICMPV6
+  TCP
+  UDP
 }
 
 type IamPrincipal {
@@ -724,10 +768,38 @@ type Instance {
   vmid: Int!
 }
 
+enum InstanceBackupRunStatus {
+  FAILED
+  OK
+  RUNNING
+}
+
+type InstanceBackupSchedule {
+  createdAt: String!
+  createdBy: String!
+  enabled: Boolean!
+  id: ID!
+  keepLast: Int!
+  lastError: String
+  lastRunAt: String
+  lastStatus: InstanceBackupRunStatus
+  name: String!
+  nextRunAt: String
+  schedule: String!
+  vmid: Int!
+}
+
+type InstanceBackupScheduleList {
+  items: [InstanceBackupSchedule!]!
+  limit: Int!
+  total: Int!
+}
+
 type InstanceConfig {
   cores: Int
   cpu: String
   description: String
+  digest: String
   memory: String
   name: String
   networkInterfaces: [NetworkInterfaceConfig!]!
@@ -740,6 +812,52 @@ input InstanceEstimateInput {
   diskGb: Float!
   ramGb: Float!
   vcpu: Float!
+}
+
+type InstanceFirewall {
+  enabled: Boolean!
+  id: ID!
+  optionsDigest: String
+  policyIn: FirewallAction!
+  policyOut: FirewallAction!
+  rules: [InstanceFirewallRule!]!
+  rulesDigest: String
+  siteFirewallEnabled: Boolean
+  vmid: Int!
+}
+
+input InstanceFirewallOptionsInput {
+  digest: String
+  enabled: Boolean
+  policyIn: FirewallAction
+  policyOut: FirewallAction
+}
+
+type InstanceFirewallRule {
+  action: FirewallAction
+  comment: String
+  description: String
+  dest: String
+  direction: FirewallDirection
+  dport: String
+  editable: Boolean!
+  enabled: Boolean!
+  pos: Int!
+  protocol: FirewallProtocol
+  source: String
+  sport: String
+}
+
+input InstanceFirewallRuleInput {
+  action: FirewallAction!
+  comment: String
+  dest: String
+  direction: FirewallDirection!
+  dport: String
+  enabled: Boolean
+  protocol: FirewallProtocol
+  source: String
+  sport: String
 }
 
 type InstanceListResult {
@@ -756,6 +874,11 @@ type InstanceTemplate {
 type InstanceTemplateListResult {
   items: [InstanceTemplate!]!
   total: Int!
+}
+
+input InstanceVolumeInput {
+  device: String!
+  vmid: Int!
 }
 
 type IpAddress {
@@ -789,6 +912,66 @@ input List {
   sort: String
 }
 
+enum MetricAlertKind {
+  APP
+  POSTGRES
+  VM
+  VOLUME
+}
+
+enum MetricAlertMetric {
+  CPU_PERCENT
+  DISK_PERCENT
+  ERROR_RATE_PERCENT
+  LATENCY_P95_SECONDS
+  MEMORY_PERCENT
+  RESTARTS
+}
+
+type MetricAlertRule {
+  createdAt: String!
+  createdBy: String!
+  durationMinutes: Int!
+  enabled: Boolean!
+  id: ID!
+  kind: MetricAlertKind!
+  lastError: String
+  lastEvaluatedAt: String
+  lastFiredAt: String
+  lastValue: Float
+  metric: MetricAlertMetric!
+  name: String!
+  resourceId: String!
+  state: MetricAlertState!
+  stateSince: String
+  threshold: Float!
+  unit: MetricAlertUnit!
+  updatedAt: String!
+}
+
+input MetricAlertRuleInput {
+  durationMinutes: Int!
+  enabled: Boolean
+  kind: MetricAlertKind!
+  metric: MetricAlertMetric!
+  name: String!
+  resourceId: String!
+  threshold: Float!
+}
+
+enum MetricAlertState {
+  FIRING
+  NO_DATA
+  OK
+  UNKNOWN
+}
+
+enum MetricAlertUnit {
+  COUNT
+  PERCENT
+  SECONDS
+}
+
 type Middleware {
   name: String!
 }
@@ -797,10 +980,18 @@ input MiddlewareInput {
   name: String!
 }
 
+input MoveInstanceVolumeInput {
+  device: String!
+  targetVmid: Int!
+  vmid: Int!
+}
+
 type Mutation {
+  addInstanceFirewallRule(rule: InstanceFirewallRuleInput!, vmid: Int!): InstanceFirewall!
   addPersonalSshKey(input: AddSshKeyInput!): SshKey!
   addSshKey(input: AddSshKeyInput!): SshKey!
   addTenantClusterPool(cluster: String!, pool: TenantClusterPoolInput!): TenantCluster!
+  attachInstanceVolume(input: AttachInstanceVolumeInput!): Boolean!
   backupPostgresCluster(clusterId: ID, clusterName: String!, namespace: String): BackupEntry!
   createAiApiKey(input: CreateAiApiKeyInput!): CreatedAiApiKey!
   createApp(clusterId: ID, input: AppInput!): App!
@@ -813,8 +1004,10 @@ type Mutation {
   createIamRole(input: IamRoleInput!): IamRole!
   createIngressRoute(input: CreateIngressRouteInput!): IngressRoute!
   createInstance(input: CreateInstanceInput!): String!
+  createInstanceBackupSchedule(input: CreateInstanceBackupScheduleInput!): InstanceBackupSchedule!
+  createMetricAlertRule(input: MetricAlertRuleInput!): MetricAlertRule!
   createMiddleware(input: CreateMiddlewareInput!): IngressMiddleware!
-  createObjectStorageKey(name: String!): ObjectStorageKeySecret!
+  createObjectStorageKey(buckets: [ObjectStorageKeyBucketInput!], name: String!): ObjectStorageKeySecret!
   createPostgresCluster(clusterId: ID, input: PostgresClusterInput!): PostgresCluster!
   createPostgresDatabase(clusterId: ID, input: DatabaseInput!, namespace: String): Database!
   createQueue(name: String!): Queue!
@@ -840,6 +1033,10 @@ type Mutation {
   deleteIamRole(name: String!): Boolean!
   deleteIngressRoute(id: ID!): Boolean!
   deleteInstance(vmid: Int!): Boolean!
+  deleteInstanceBackupSchedule(id: ID!, vmid: Int!): Boolean!
+  deleteInstanceFirewallRule(digest: String!, pos: Int!, vmid: Int!): InstanceFirewall!
+  deleteInstanceVolume(input: InstanceVolumeInput!): Boolean!
+  deleteMetricAlertRule(id: ID!): Boolean!
   deleteMiddleware(id: ID!): Boolean!
   deleteObjectStorageKey(name: String!): Boolean!
   deletePersonalSshKey(id: ID!): Boolean!
@@ -858,10 +1055,13 @@ type Mutation {
   deleteTopic(name: String!): Boolean!
   deleteTopicSubscription(id: ID!): Boolean!
   deleteVolume(name: String!): Boolean!
+  detachInstanceVolume(input: InstanceVolumeInput!): Boolean!
   enablePostgresBackups(clusterId: ID, clusterName: String!, namespace: String, retention: String!): PostgresBackupOverview!
   exposeHost(input: ExposeHostInput!, namespace: String): Exposure!
   grantPermissions(permissions: [String!]!, username: String!): IamPrincipal!
   issueDockerRegistryCredentials(input: IssueDockerRegistryCredentialsInput!): DockerRegistryCredentials!
+  moveInstanceFirewallRule(digest: String!, pos: Int!, to: Int!, vmid: Int!): InstanceFirewall!
+  moveInstanceVolume(input: MoveInstanceVolumeInput!): Boolean!
   purgeQueue(name: String!): Boolean!
   rebootInstance(vmid: Int!): Boolean!
   registerDomain(createZoneWhenVerified: Boolean, domain: String!): Domain!
@@ -880,11 +1080,13 @@ type Mutation {
   runScheduledJob(name: String!): ScheduledJobRun!
   runScheduledMessage(name: String!): ScheduledMessage!
   scaleTenantClusterPool(cluster: String!, pool: String!, replicas: Int!): TenantCluster!
+  setInstanceFirewallOptions(input: InstanceFirewallOptionsInput!, vmid: Int!): InstanceFirewall!
   setPostgresBackupSchedule(clusterId: ID, clusterName: String!, input: PostgresBackupScheduleInput!, namespace: String): PostgresBackupOverview!
   setPrincipalAccess(input: SetPrincipalAccessInput!): IamPrincipal!
   setResourceLabels(labels: [ResourceLabelInput!]!, name: String!, resourceType: String!): ResourceLabels!
   setScheduledJobSuspended(name: String!, suspended: Boolean!): ScheduledJob!
   setServiceAccountActive(input: SetServiceAccountActiveInput!): ServiceAccount!
+  setTenantClusterPoolAutoscaling(autoscaling: TenantClusterPoolAutoscalingInput, cluster: String!, pool: String!): TenantCluster!
   startInstance(vmid: Int!): Boolean!
   stopInstance(vmid: Int!): Boolean!
   tenantClusterKubeconfig(kind: TenantClusterKubeconfigKind!, name: String!): String!
@@ -893,6 +1095,9 @@ type Mutation {
   updateApp(clusterId: ID, input: AppInput!): App!
   updateDnsRecord(id: ID!, input: UpdateDnsRecordInput!): DnsRecord!
   updateIamRole(input: IamRoleInput!): IamRole!
+  updateInstanceBackupSchedule(input: UpdateInstanceBackupScheduleInput!): InstanceBackupSchedule!
+  updateInstanceFirewallRule(digest: String!, pos: Int!, rule: InstanceFirewallRuleInput!, vmid: Int!): InstanceFirewall!
+  updateMetricAlertRule(id: ID!, input: MetricAlertRuleInput!): MetricAlertRule!
   updatePostgresCluster(clusterId: ID, input: PostgresClusterInput!): PostgresCluster!
   updatePostgresDatabase(clusterId: ID, input: UpdateDatabaseInput!, namespace: String): Database!
   updateQueueWebhook(input: UpdateQueueWebhookInput!): QueueWebhook!
@@ -927,6 +1132,11 @@ type NetworkInterfaceListResult {
   total: Int!
 }
 
+input ObjectFieldSelectorInput {
+  apiVersion: String
+  fieldPath: String!
+}
+
 type ObjectStorageInfo {
   bucketPrefix: String!
   endpoint: String!
@@ -938,12 +1148,28 @@ type ObjectStorageKey {
   accessKeyId: String!
   createdAt: String
   name: String!
+  scope: [ObjectStorageKeyBucket!]
+}
+
+enum ObjectStorageKeyAccess {
+  READ
+  WRITE
+}
+
+type ObjectStorageKeyBucket {
+  name: String!
+}
+
+input ObjectStorageKeyBucketInput {
+  access: ObjectStorageKeyAccess!
+  name: String!
 }
 
 type ObjectStorageKeySecret {
   accessKeyId: String!
   createdAt: String
   name: String!
+  scope: [ObjectStorageKeyBucket!]
   secretAccessKey: String!
 }
 
@@ -1132,8 +1358,12 @@ type Query {
   ingressRoute(id: ID!): IngressRoute!
   ingressRoutes(list: List): IngressRouteListResult!
   instance(id: ID!): Instance!
+  instanceBackupSchedules(vmid: Int!): InstanceBackupScheduleList!
+  instanceFirewall(vmid: Int!): InstanceFirewall!
   instanceTemplates: InstanceTemplateListResult!
   instances: InstanceListResult!
+  metricAlertRule(id: ID!): MetricAlertRule!
+  metricAlertRules: [MetricAlertRule!]!
   middleware(id: ID!): IngressMiddleware!
   middlewares(list: List): IngressMiddlewareListResult!
   myPermissions: [String!]!
@@ -1145,7 +1375,7 @@ type Query {
   postgresBackupOverview(clusterId: ID, clusterName: String!, namespace: String): PostgresBackupOverview!
   postgresClusterByCluster(clusterId: ID, name: String!, namespace: String): PostgresCluster
   postgresClustersByCluster(clusterId: ID, namespace: String): PostgresClusterListResult!
-  postgresDatabasesByCluster(clusterId: ID, clusterName: String!, namespace: String): DatabaseListResult!
+  postgresDatabasesByCluster(clusterId: ID, clusterName: String!, namespace: String, partial: Boolean): DatabaseListResult!
   queue(name: String!): Queue!
   queueCredentials: [QueueCredential!]!
   queueWebhook(name: String!): QueueWebhook!
@@ -1169,14 +1399,16 @@ type Query {
   sshKeys: [SshKey!]!
   taskProgress(taskId: ID!): TaskProgress
   tenantCluster(name: String!): TenantCluster!
+  tenantClusterOptions: TenantClusterOptions!
   tenantClusters: TenantClustersResult!
   tenantCreationQuota: TenantCreationQuota!
   tenantDeletionBlockers: [TenantDeletionBlocker!]!
   tenantStatus(id: ID!): TenantStatus!
+  tenantTasks(tenantId: ID): [TaskProgress!]!
   topicSubscriptions(queue: String, topic: String): [TopicSubscription!]!
   topics: [Topic!]!
   usage: UsageSummary!
-  volumes: TenantVolumesResult!
+  volumes(partial: Boolean): TenantVolumesResult!
   zone(id: ID!): Zone!
 }
 
@@ -1275,6 +1507,12 @@ input ResizeInstanceInput {
   cpus: Int
   memory: Int
   vmid: Int!
+}
+
+input ResourceFieldSelectorInput {
+  containerName: String
+  divisor: String
+  resource: String!
 }
 
 type ResourceLabel {
@@ -1631,6 +1869,7 @@ type TaskProgress {
   error: String
   message: String
   progress: Int!
+  resourceId: String
   result: String
   status: TaskStatus!
   taskId: ID!
@@ -1659,6 +1898,7 @@ type TenantCluster {
   createdAt: String
   endpoint: String
   id: ID!
+  kubeconfigAvailable: Boolean!
   name: String!
   pools: [TenantClusterPool!]!
   status: TenantClusterStatus!
@@ -1687,7 +1927,20 @@ enum TenantClusterKubeconfigKind {
   SESSION
 }
 
+type TenantClusterLimits {
+  _: Boolean
+}
+
+type TenantClusterOptions {
+  autoscalerAvailable: Boolean!
+  available: Boolean!
+  defaultVersion: String
+  limits: TenantClusterLimits!
+  versions: [String!]!
+}
+
 type TenantClusterPool {
+  autoscaling: TenantClusterPoolAutoscaling
   diskGb: Int!
   name: String!
   ramGb: Int!
@@ -1697,7 +1950,18 @@ type TenantClusterPool {
   version: String!
 }
 
+type TenantClusterPoolAutoscaling {
+  maxReplicas: Int!
+  minReplicas: Int!
+}
+
+input TenantClusterPoolAutoscalingInput {
+  maxReplicas: Int!
+  minReplicas: Int!
+}
+
 input TenantClusterPoolInput {
+  autoscaling: TenantClusterPoolAutoscalingInput
   diskGb: Int!
   name: String!
   ramGb: Int!
@@ -1791,12 +2055,16 @@ enum TenantUserRole {
 }
 
 type TenantVolume {
+  attached: Boolean
   createdAt: String
   deletable: Boolean!
+  device: String
   id: ID!
   kind: TenantVolumeKind!
   name: String!
+  root: Boolean
   sizeGb: Float!
+  sizeKnown: Boolean!
   sku: String!
   status: String
   storage: String
@@ -1843,6 +2111,15 @@ input UpdateDatabaseInput {
 
 input UpdateDnsRecordInput {
   content: String!
+}
+
+input UpdateInstanceBackupScheduleInput {
+  enabled: Boolean
+  id: ID!
+  keepLast: Int
+  name: String
+  schedule: String
+  vmid: Int!
 }
 
 input UpdateQueueWebhookInput {

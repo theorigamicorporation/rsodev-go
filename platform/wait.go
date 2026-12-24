@@ -69,6 +69,20 @@ type TaskProgress struct {
 	Message  *string `json:"message"`
 	Result   *string `json:"result"`
 	Error    *string `json:"error"`
+	// Type is what kind of work it is, and ResourceID what it acts on: for a
+	// task of an instance, the instance's id. Only ListTasks fills them in.
+	Type       string  `json:"type"`
+	ResourceID *string `json:"resourceId"`
+}
+
+// ListTasks lists the tenant's background tasks, newest first. A task is
+// listed for about a day after it was last heard of.
+func (c *Client) ListTasks(ctx context.Context) ([]TaskProgress, error) {
+	var out struct {
+		Tasks []TaskProgress `json:"tenantTasks"`
+	}
+	err := c.Do(ctx, `query { tenantTasks { taskId type status progress message result error resourceId } }`, nil, &out)
+	return out.Tasks, err
 }
 
 // WaitForTask polls a background task until it finishes. A task the platform
