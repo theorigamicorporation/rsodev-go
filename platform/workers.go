@@ -94,7 +94,10 @@ type WorkerInput struct {
 	CPU              float64     `json:"cpu"`
 	MemoryMB         int         `json:"memoryMb"`
 	// Replicas is 1 when nil. To run none, pause the worker.
-	Replicas    *int                    `json:"replicas,omitempty"`
+	Replicas *int `json:"replicas,omitempty"`
+	// Paused keeps the definition and runs no replica. When nil, a new worker
+	// runs and an update leaves it as it is.
+	Paused      *bool                   `json:"paused,omitempty"`
 	HealthCheck *WorkerHealthCheckInput `json:"healthCheck,omitempty"`
 }
 
@@ -145,8 +148,8 @@ func (c *Client) GetWorker(ctx context.Context, name string) (*Worker, error) {
 	return &out.Worker, nil
 }
 
-// CreateWorker creates a worker and starts it. It returns before the replicas
-// run.
+// CreateWorker creates a worker and starts it, unless the input is paused. It
+// returns before the replicas run.
 func (c *Client) CreateWorker(ctx context.Context, in WorkerInput) (*Worker, error) {
 	var out struct {
 		Worker Worker `json:"createWorker"`
@@ -159,7 +162,7 @@ func (c *Client) CreateWorker(ctx context.Context, in WorkerInput) (*Worker, err
 
 // UpdateWorker replaces the whole definition of a worker: what the input
 // leaves out is removed or goes back to its default. A paused worker stays
-// paused.
+// paused unless the input says otherwise.
 func (c *Client) UpdateWorker(ctx context.Context, in WorkerInput) (*Worker, error) {
 	var out struct {
 		Worker Worker `json:"updateWorker"`

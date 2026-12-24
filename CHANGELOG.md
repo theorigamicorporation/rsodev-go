@@ -91,6 +91,8 @@ follows [Semantic Versioning](https://semver.org/).
   `GetWorkerOptions`, `ListWorkers`, `GetWorker`, `CreateWorker`,
   `UpdateWorker`, `SetWorkerPaused`, `RestartWorker`, `WorkerLogs` and
   `DeleteWorker`. `UpdateWorker` replaces the whole definition.
+- `IsRetryable`: whether the platform refused an operation for a reason that
+  ends by itself, such as what is left of a deleted cache of the same name.
 - Caches (managed Valkey): `GetCacheOptions`, `ListCaches`, `GetCache`,
   `GetCacheMemory`, `CreateCache`, `UpdateCache`, `RestartCache`,
   `RotateCachePassword`, `DeleteCache` and `WaitCacheReady`. A cache names the

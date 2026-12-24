@@ -1208,6 +1208,7 @@ type Mutation {
   createTopicSubscription(input: CreateTopicSubscriptionInput!): TopicSubscription!
   createVolume(input: CreateVolumeInput!): TenantVolume!
   createVpc(cidr: String!, name: String!): VPC!
+  createWorker(input: WorkerInput!): Worker!
   deleteApp(clusterId: ID, name: String!, namespace: String): Boolean!
   deleteBucket(name: String!): Boolean!
   deleteBucketNotification(bucket: String!, id: ID!): Boolean!
@@ -1241,6 +1242,7 @@ type Mutation {
   deleteTopic(name: String!): Boolean!
   deleteTopicSubscription(id: ID!): Boolean!
   deleteVolume(name: String!): Boolean!
+  deleteWorker(name: String!): Boolean!
   detachInstanceVolume(input: InstanceVolumeInput!): Boolean!
   enablePostgresBackups(clusterId: ID, clusterName: String!, namespace: String, retention: String!): PostgresBackupOverview!
   exposeHost(input: ExposeHostInput!, namespace: String): Exposure!
@@ -1259,6 +1261,7 @@ type Mutation {
   resizeInstance(input: ResizeInstanceInput!): Boolean!
   resizeInstanceDisk(input: ResizeInstanceDiskInput!): Boolean!
   restartCache(name: String!): Cache!
+  restartWorker(name: String!): Worker!
   restorePostgresCluster(clusterId: ID, input: RestorePostgresClusterInput!, namespace: String): PostgresCluster!
   resumeQueueWebhook(name: String!): QueueWebhook!
   revokeAiApiKey(id: ID!): Boolean!
@@ -1275,6 +1278,7 @@ type Mutation {
   setScheduledJobSuspended(name: String!, suspended: Boolean!): ScheduledJob!
   setServiceAccountActive(input: SetServiceAccountActiveInput!): ServiceAccount!
   setTenantClusterPoolAutoscaling(autoscaling: TenantClusterPoolAutoscalingInput, cluster: String!, pool: String!): TenantCluster!
+  setWorkerPaused(name: String!, paused: Boolean!): Worker!
   startInstance(vmid: Int!): Boolean!
   stopInstance(vmid: Int!): Boolean!
   tenantClusterKubeconfig(kind: TenantClusterKubeconfigKind!, name: String!): String!
@@ -1293,13 +1297,9 @@ type Mutation {
   updateScheduledJob(input: ScheduledJobInput!): ScheduledJob!
   updateScheduledMessage(input: ScheduledMessageInput!): ScheduledMessage!
   updateSecret(input: UpdateSecretInput!): Secret!
+  updateWorker(input: WorkerInput!): Worker!
   upgradeTenantCluster(cluster: String!, version: String!): TenantCluster!
   verifyDomain(domain: String!): Domain!
-  createWorker(input: WorkerInput!): Worker!
-  deleteWorker(name: String!): Boolean!
-  restartWorker(name: String!): Worker!
-  setWorkerPaused(name: String!, paused: Boolean!): Worker!
-  updateWorker(input: WorkerInput!): Worker!
 }
 
 type MyUser {
@@ -1611,11 +1611,11 @@ type Query {
   topics: [Topic!]!
   usage: UsageSummary!
   volumes(partial: Boolean): TenantVolumesResult!
-  zone(id: ID!): Zone!
   worker(name: String!): Worker!
   workerLogs(name: String!, pod: String, previous: Boolean, sinceSeconds: Int, tailLines: Int): WorkerLogs!
   workerOptions: WorkerOptions!
   workers: WorkersResult!
+  zone(id: ID!): Zone!
 }
 
 type Queue {
@@ -2474,6 +2474,7 @@ input WorkerInput {
   memoryMb: Int!
   name: String!
   replicas: Int
+  paused: Boolean
 }
 
 type WorkerLogs {

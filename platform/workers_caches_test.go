@@ -2,6 +2,8 @@ package platform
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -67,5 +69,36 @@ func TestWaitCacheReady(t *testing.T) {
 		if cache == nil || (err == nil) != (want == "") || (err != nil && !strings.Contains(err.Error(), want)) {
 			t.Errorf("%s: %+v, %v", status, cache, err)
 		}
+	}
+}
+
+func TestWorkerPausedIsSentOnlyWhenSaid(t *testing.T) {
+	yes, no := true, false
+	for want, paused := range map[string]*bool{"<nil>": nil, "true": &yes, "false": &no} {
+		c, variables := answering(t, `{"data":{"updateWorker":{"name":"mails"}}}`)
+		if _, err := c.UpdateWorker(context.Background(), WorkerInput{Name: "mails", Paused: paused}); err != nil {
+			t.Fatal(err)
+		}
+		input, _ := (*variables)["input"].(map[string]any)
+		if got := fmt.Sprint(input["paused"]); got != want {
+			t.Errorf("sent %s, want %s", got, want)
+		}
+	}
+}
+
+func TestLeftoversOfACacheCanBeRetried(t *testing.T) {
+	for extensions, want := range map[string]bool{
+		`{"code":"CONFLICT","retryable":true}`:  true,
+		`{"code":"CONFLICT","retryable":false}`: false,
+		`{"code":"CONFLICT"}`:                   false,
+	} {
+		c, _ := answering(t, `{"errors":[{"message":"m","extensions":`+extensions+`}]}`)
+		_, err := c.CreateCache(context.Background(), CacheInput{Name: "sessions"})
+		if !HasCode(err, CodeConflict) || IsRetryable(err) != want {
+			t.Errorf("%s: %v, retryable %v", extensions, err, IsRetryable(err))
+		}
+	}
+	if IsRetryable(nil) || IsRetryable(errors.New("x")) {
+		t.Error("not an answer of the API")
 	}
 }

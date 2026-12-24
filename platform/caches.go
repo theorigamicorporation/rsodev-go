@@ -104,7 +104,8 @@ type CacheSize struct {
 // CacheOptions is what a cache may be in the region.
 type CacheOptions struct {
 	// Available is false where the platform does not offer caches.
-	Available             bool           `json:"available"`
+	Available bool `json:"available"`
+	// Versions and Sizes are empty where it is not.
 	Versions              []CacheVersion `json:"versions"`
 	Sizes                 []CacheSize    `json:"sizes"`
 	EvictionPolicies      []string       `json:"evictionPolicies"`
@@ -167,7 +168,9 @@ func (c *Client) GetCacheMemory(ctx context.Context, name string) (*CacheMemory,
 }
 
 // CreateCache creates a cache with a password of its own. It returns before
-// the cache is up; WaitCacheReady waits for that.
+// the cache is up; WaitCacheReady waits for that. A CONFLICT for which
+// IsRetryable is true is about a cache of the name deleted just now: the same
+// request works a minute later.
 func (c *Client) CreateCache(ctx context.Context, in CacheInput) (*Cache, error) {
 	var out struct {
 		Cache Cache `json:"createCache"`
