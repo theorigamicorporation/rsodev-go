@@ -83,23 +83,23 @@ type PullSecret struct {
 // AppContainer is one container of an app.
 type AppContainer struct {
 	Image        string          `json:"image"`
-	Env          []EnvVar        `json:"env,omitempty"`
-	Ports        []ContainerPort `json:"ports,omitempty"`
+	Env          []EnvVar        `json:"env,omitzero"`
+	Ports        []ContainerPort `json:"ports,omitzero"`
 	Resources    *Resources      `json:"resources,omitempty"`
-	VolumeMounts []VolumeMount   `json:"volumeMounts,omitempty"`
+	VolumeMounts []VolumeMount   `json:"volumeMounts,omitzero"`
 }
 
 // AppSpec is what an app runs.
 type AppSpec struct {
 	Containers       []AppContainer `json:"containers"`
-	ImagePullSecrets []PullSecret   `json:"imagePullSecrets,omitempty"`
-	Volumes          []AppVolume    `json:"volumes,omitempty"`
+	ImagePullSecrets []PullSecret   `json:"imagePullSecrets,omitzero"`
+	Volumes          []AppVolume    `json:"volumes,omitzero"`
 }
 
 // AppTemplateMetadata carries the annotations of an app's revisions, which
 // is where scaling bounds are set.
 type AppTemplateMetadata struct {
-	Annotations []KeyValue `json:"annotations,omitempty"`
+	Annotations []KeyValue `json:"annotations,omitzero"`
 }
 
 // AppTemplate describes the revisions of an app.
@@ -110,11 +110,13 @@ type AppTemplate struct {
 
 // AppMetadata carries the labels and annotations of an app.
 type AppMetadata struct {
-	Labels      []KeyValue `json:"labels,omitempty"`
-	Annotations []KeyValue `json:"annotations,omitempty"`
+	Labels      []KeyValue `json:"labels,omitzero"`
+	Annotations []KeyValue `json:"annotations,omitzero"`
 }
 
-// AppInput describes an app to create or to replace.
+// AppInput describes an app to create or to replace. Each list in it is the
+// whole list. In an update nil keeps what the app has, and an empty list
+// removes it.
 type AppInput struct {
 	Name     string       `json:"name"`
 	Metadata *AppMetadata `json:"metadata,omitempty"`

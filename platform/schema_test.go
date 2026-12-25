@@ -218,6 +218,29 @@ func everyOperation(ctx context.Context, c *Client) {
 
 	job := ScheduledJobInput{Name: "report", Image: "registry.example.com/report:1", Command: []string{"run"}, Args: []string{"--all"},
 		Env: []JobEnv{{Name: "A", Value: "b"}}, ImagePullSecrets: []string{"pull"}, CPU: 0.5, MemoryMB: 256}
+	worker := WorkerInput{Name: "w", Image: "i", Command: []string{"c"}, Args: []string{"a"}, Env: []WorkerEnv{{Name: "A", Value: &text}, {Name: "B", SecretName: "s", SecretKey: "k"}},
+		ImagePullSecrets: []string{"pull"}, CPU: 0.5, MemoryMB: 256, Replicas: &n,
+		HealthCheck: &WorkerHealthCheckInput{Command: []string{"c"}, IntervalSeconds: &n, TimeoutSeconds: &n, FailureThreshold: &n, StartDelaySeconds: &n}}
+	_, _ = c.GetWorkerOptions(ctx)
+	_, _ = c.ListWorkers(ctx)
+	_, _ = c.GetWorker(ctx, "w")
+	_, _ = c.CreateWorker(ctx, worker)
+	_, _ = c.UpdateWorker(ctx, worker)
+	_, _ = c.SetWorkerPaused(ctx, "w", true)
+	_, _ = c.RestartWorker(ctx, "w")
+	_, _ = c.WorkerLogs(ctx, "w", LogOptions{Pod: "p", TailLines: 10, SinceSeconds: 60, Previous: true})
+	_ = c.DeleteWorker(ctx, "w")
+
+	_, _ = c.GetCacheOptions(ctx)
+	_, _ = c.ListCaches(ctx)
+	_, _ = c.GetCache(ctx, "c")
+	_, _ = c.GetCacheMemory(ctx, "c")
+	_, _ = c.CreateCache(ctx, CacheInput{Name: "c", MajorVersion: 9, MemoryMB: 512, EvictionPolicy: EvictVolatileTTL, Persistent: true, DiskGB: 10})
+	_, _ = c.UpdateCache(ctx, CacheUpdate{Name: "c", MemoryMB: 1024, EvictionPolicy: EvictNothing})
+	_, _ = c.RestartCache(ctx, "c")
+	_, _ = c.RotateCachePassword(ctx, "c")
+	_ = c.DeleteCache(ctx, "c")
+
 	_, _ = c.ListScheduledJobs(ctx)
 	_, _ = c.GetScheduledJob(ctx, "report")
 	_, _ = c.CreateScheduledJob(ctx, job)

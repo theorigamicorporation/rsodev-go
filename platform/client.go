@@ -21,7 +21,7 @@ const (
 )
 
 // Version is the version of this SDK, sent in the User-Agent header.
-const Version = "0.7.0"
+const Version = "0.8.0"
 
 type config struct {
 	endpoint, tokenURL, clientID  string
@@ -239,18 +239,27 @@ func (c *Client) do(ctx context.Context, payload []byte, out any) (bool, error) 
 		Errors []GraphQLError  `json:"errors"`
 	}
 	if err := json.Unmarshal(body, &envelope); err != nil {
-		return transient, &Error{StatusCode: resp.StatusCode, Message: fmt.Sprintf("the API answered %d with a body that is not JSON: %s", resp.StatusCode, truncate(string(body), 300))}
+		return transient, &Error{StatusCode: resp.StatusCode, Message: fmt.Sprintf("the API answered %d with a body that is not JSON: %s", resp.StatusCode, excerpt(body))}
 	}
 	if len(envelope.Errors) > 0 {
 		return transient, &Error{Errors: envelope.Errors, StatusCode: resp.StatusCode}
 	}
 	if resp.StatusCode >= 400 {
-		return transient, &Error{StatusCode: resp.StatusCode, Message: fmt.Sprintf("the API answered %d: %s", resp.StatusCode, truncate(string(body), 300))}
+		return transient, &Error{StatusCode: resp.StatusCode, Message: fmt.Sprintf("the API answered %d: %s", resp.StatusCode, excerpt(body))}
 	}
 	if out == nil || len(envelope.Data) == 0 {
 		return false, nil
 	}
 	return false, json.Unmarshal(envelope.Data, out)
+}
+
+// excerpt is the start of an answer for an error text. An answer with data is
+// not quoted: errors are printed and logged, and the data is not for that.
+func excerpt(body []byte) string {
+	if bytes.Contains(body, []byte(`"data"`)) {
+		return "(it has data, which is not shown)"
+	}
+	return truncate(string(body), 300)
 }
 
 // isQuery reports whether a document is a read: it does not start with

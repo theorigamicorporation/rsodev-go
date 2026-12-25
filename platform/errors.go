@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -119,6 +120,17 @@ func (e *Error) Code() string {
 func HasCode(err error, code string) bool {
 	var e *Error
 	return errors.As(err, &e) && e.Code() == code
+}
+
+// IsRetryable reports whether the API refused an operation for a reason that
+// ends by itself within minutes, such as what is left of a deleted cache of
+// the same name: the same request can be sent again.
+func IsRetryable(err error) bool {
+	var e *Error
+	if !errors.As(err, &e) {
+		return false
+	}
+	return slices.ContainsFunc(e.Errors, func(ge GraphQLError) bool { return ge.Extensions["retryable"] == true })
 }
 
 // Kind sorts errors into the few classes a caller acts on differently.

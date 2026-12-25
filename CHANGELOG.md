@@ -8,6 +8,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `UpdateApp`: an empty, non-nil list (variables, ports, mounts, volumes, pull
+  secrets, labels, annotations) removes what the app has. It was left out of
+  the request, which keeps it; nil still does.
+- Errors about an answer that cannot be read no longer quote its data.
 - `DeleteTenant` waits for a deletion that takes longer than one request
   (removing the organisation's network can) instead of reporting a
   failure; it still returns blockers at once.
@@ -83,6 +87,16 @@ follows [Semantic Versioning](https://semver.org/).
   `SetNodePoolAutoscaling`), `KubernetesCluster.KubeconfigAvailable` and
   `GetKubernetesOptions`. Reading a cluster needs a platform that offers
   autoscaled pools.
+- Workers, containers that run all the time and serve no requests:
+  `GetWorkerOptions`, `ListWorkers`, `GetWorker`, `CreateWorker`,
+  `UpdateWorker`, `SetWorkerPaused`, `RestartWorker`, `WorkerLogs` and
+  `DeleteWorker`. `UpdateWorker` replaces the whole definition.
+- `IsRetryable`: whether the platform refused an operation for a reason that
+  ends by itself, such as what is left of a deleted cache of the same name.
+- Caches (managed Valkey): `GetCacheOptions`, `ListCaches`, `GetCache`,
+  `GetCacheMemory`, `CreateCache`, `UpdateCache`, `RestartCache`,
+  `RotateCachePassword`, `DeleteCache` and `WaitCacheReady`. A cache names the
+  secret that holds its password; the API never returns the password.
 
 ### Changed
 

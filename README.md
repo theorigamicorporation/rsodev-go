@@ -187,10 +187,12 @@ _, err = acme.CreateBucket(ctx, "assets")
 | Instance backup schedules | `ListInstanceBackupSchedules`, `CreateInstanceBackupSchedule`, `UpdateInstanceBackupSchedule`, `DeleteInstanceBackupSchedule` |
 | Metric alerts | `ListMetricAlertRules`, `GetMetricAlertRule`, `CreateMetricAlertRule`, `UpdateMetricAlertRule`, `DeleteMetricAlertRule` |
 | PostgreSQL | `ListPostgresClusters`, `GetPostgresCluster`, `CreatePostgresCluster`, `UpdatePostgresCluster`, `DeletePostgresCluster`, `WaitPostgresClusterReady`, databases (`ListPostgresDatabases`, `CreatePostgresDatabase`, `UpdatePostgresDatabase`, `DeletePostgresDatabase`), backups (`GetPostgresBackups`, `EnablePostgresBackups`, `SetPostgresBackupSchedule`, `RemovePostgresBackupSchedule`, `BackupPostgresCluster`, `RestorePostgresCluster`) |
+| Caches | `GetCacheOptions`, `ListCaches`, `GetCache`, `GetCacheMemory`, `CreateCache`, `UpdateCache`, `RestartCache`, `RotateCachePassword`, `DeleteCache`, `WaitCacheReady` |
 | Object storage | `ListBuckets`, `FindBucket`, `CreateBucket`, `DeleteBucket`, `ObjectStorageInfo`, access keys (`ListStorageKeys`, `CreateStorageKey`, `DeleteStorageKey`), bucket notifications (`ListBucketNotifications`, `CreateBucketNotification`, `DeleteBucketNotification`) |
 | Queues and topics | `CreateQueue`, `ListQueues`, `GetQueue`, `PurgeQueue`, `DeleteQueue`, `CreateTopic`, `SubscribeQueue`, credentials, `Publish`, `PublishToTopic`, `Receive`, waiters |
 | Webhooks | `ListWebhooks`, `GetWebhook`, `CreateWebhook`, `UpdateWebhook`, `ResumeWebhook`, `DeleteWebhook` |
 | Scheduled jobs | `ListScheduledJobs`, `GetScheduledJob`, `CreateScheduledJob`, `UpdateScheduledJob`, `SetScheduledJobSuspended`, `RunScheduledJob`, `ListScheduledJobRuns`, `ScheduledJobLogs`, `DeleteScheduledJob` |
+| Workers | `GetWorkerOptions`, `ListWorkers`, `GetWorker`, `CreateWorker`, `UpdateWorker` (replaces the whole definition), `SetWorkerPaused`, `RestartWorker`, `WorkerLogs`, `DeleteWorker` |
 | Scheduled messages | `ListScheduledMessages`, `GetScheduledMessage`, `CreateScheduledMessage`, `UpdateScheduledMessage`, `RunScheduledMessage`, `DeleteScheduledMessage` |
 | Networking | external services, ingress routes and middlewares: `List…`, `…Page`, `Get…`, `Create…`, `Delete…`; `CreateVPC` |
 | DNS | `DNSAvailable`, `ListDNSZones`, `ListDNSRecords`, `GetDNSRecord`, `CreateDNSRecord`, `CreateDNSRecordWith` (with a TTL), `UpdateDNSRecord`, `DeleteDNSRecord`; zones of your own (preview): `GetDNSZone`, `CreateDNSZone`, `DeleteDNSZone` |
@@ -202,14 +204,16 @@ _, err = acme.CreateBucket(ctx, "assets")
 | SSH keys | `ListSSHKeys`, `GetSSHKey`, `AddSSHKey`, `RenameSSHKey`, `DeleteSSHKey` |
 | Volumes | `ListVolumes`, `CreateVolume`, `DeleteVolume` |
 | Access | service accounts, roles, `ListPrincipals`, `SetPrincipalAccess` (per-object scopes), `GrantPermissions`, `RevokePermissions`, resource labels |
-
-Operations marked preview are not switched on everywhere yet: where they are
-not, `ExposuresAvailable` and `DomainsAvailable` answer false and the other
-calls fail with `NOT_CONFIGURED`.
 | Organisations | `CreateTenant`, `TenantCreationQuota`, `GetTenant`, `ListTenants`, `TenantStatus`, `WaitForTenant`, `DeleteTenant`, `TenantDeletionBlockers`, `ForTenant` |
 | Account | `Me`, `Permissions`, `Quota`, `PlatformEvents` |
 | AI models | `ListAIModels`, `GetAIModel`, `Chat` (streaming) |
 | Inference API keys | `ListAIAPIKeys`, `FindAIAPIKey`, `CreateAIAPIKey`, `RevokeAIAPIKey` |
+
+Operations marked preview are not switched on everywhere yet: where they are
+not, `ExposuresAvailable` and `DomainsAvailable` answer false and the other
+calls fail with `NOT_CONFIGURED`.
+Workers and caches are the same: `Available` of their options is false, their
+lists are empty and the other calls fail with `NOT_CONFIGURED`.
 
 Anything else the API offers is one call away:
 
