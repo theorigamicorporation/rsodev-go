@@ -80,13 +80,50 @@ type PullSecret struct {
 	Name string `json:"name"`
 }
 
+// Kinds of a container's health check.
+const (
+	// ProbeHTTP asks for a path; an answer from 200 to 399 is healthy.
+	ProbeHTTP = "HTTP"
+	// ProbeTCP connects to the port.
+	ProbeTCP = "TCP"
+	// ProbeOther is a check set by other means. Sent in an update, it is kept.
+	ProbeOther = "OTHER"
+	// ProbeNone, only in an input, removes the check.
+	ProbeNone = "NONE"
+)
+
+// Probe is a check of a container that the platform repeats. A field that is
+// nil has the platform's default.
+type Probe struct {
+	Type string `json:"type"`
+	// Path is for ProbeHTTP and starts with a slash.
+	Path *string `json:"path,omitempty"`
+	// Port is the container's own when nil.
+	Port                *int `json:"port,omitempty"`
+	InitialDelaySeconds *int `json:"initialDelaySeconds,omitempty"`
+	TimeoutSeconds      *int `json:"timeoutSeconds,omitempty"`
+	PeriodSeconds       *int `json:"periodSeconds,omitempty"`
+	SuccessThreshold    *int `json:"successThreshold,omitempty"`
+	FailureThreshold    *int `json:"failureThreshold,omitempty"`
+}
+
 // AppContainer is one container of an app.
 type AppContainer struct {
-	Image        string          `json:"image"`
-	Env          []EnvVar        `json:"env,omitzero"`
-	Ports        []ContainerPort `json:"ports,omitzero"`
-	Resources    *Resources      `json:"resources,omitempty"`
-	VolumeMounts []VolumeMount   `json:"volumeMounts,omitzero"`
+	Image string `json:"image"`
+	// Command and Args replace the image's entrypoint and its arguments. In
+	// an update nil keeps what the app has, and an empty list goes back to the
+	// image's own.
+	Command []string `json:"command,omitzero"`
+	Args    []string `json:"args,omitzero"`
+	// ReadinessProbe says when an instance may get requests, LivenessProbe
+	// when it is restarted. In an update nil keeps what the app has, and
+	// ProbeNone removes it.
+	ReadinessProbe *Probe          `json:"readinessProbe,omitempty"`
+	LivenessProbe  *Probe          `json:"livenessProbe,omitempty"`
+	Env            []EnvVar        `json:"env,omitzero"`
+	Ports          []ContainerPort `json:"ports,omitzero"`
+	Resources      *Resources      `json:"resources,omitempty"`
+	VolumeMounts   []VolumeMount   `json:"volumeMounts,omitzero"`
 }
 
 // AppSpec is what an app runs.
@@ -121,11 +158,34 @@ type AppInput struct {
 	Name     string       `json:"name"`
 	Metadata *AppMetadata `json:"metadata,omitempty"`
 	Template AppTemplate  `json:"template"`
+	// Visibility is AppPublic or AppPrivate. Empty keeps what the app has; a
+	// new app is public.
+	Visibility string `json:"visibility,omitempty"`
+}
+
+// Who can reach an app.
+const (
+	// AppPublic has a public address (AppStatus.URL).
+	AppPublic = "PUBLIC"
+	// AppPrivate answers only inside the platform's own network
+	// (AppStatus.InternalURL). That is not a sign-in: what runs there can
+	// reach it.
+	AppPrivate = "PRIVATE"
+)
+
+// AppTraffic is a share of an app's requests.
+type AppTraffic struct {
+	// Revision is empty for the newest one that is ready.
+	Revision string `json:"revisionName"`
+	Percent  int    `json:"percent"`
 }
 
 // AppStatus is where an app is.
 type AppStatus struct {
-	URL                 *string `json:"url"`
+	// URL is the public address; nil or empty for a private app.
+	URL *string `json:"url"`
+	// InternalURL is where a private app answers; nil for a public one.
+	InternalURL         *string `json:"internalUrl"`
 	LatestReadyRevision *string `json:"latestReadyRevisionName"`
 	LastUpdated         *string `json:"lastUpdatedTimestamp"`
 }
@@ -138,6 +198,11 @@ type App struct {
 	Metadata  AppMetadata `json:"metadata"`
 	Status    AppStatus   `json:"status"`
 	Template  AppTemplate `json:"template"`
+	// Visibility is AppPublic or AppPrivate.
+	Visibility string `json:"visibility"`
+	// Traffic is where requests are to go. While no share is for the latest
+	// revision, a change of the app is deployed but gets no requests.
+	Traffic []AppTraffic `json:"traffic"`
 }
 
 // Ready reports whether the app has a revision that serves traffic.
@@ -145,7 +210,7 @@ func (a *App) Ready() bool {
 	return a != nil && a.Status.LatestReadyRevision != nil && *a.Status.LatestReadyRevision != ""
 }
 
-const appFields = `name creationTimestamp metadata { labels { key value } annotations { key value } } status { url latestReadyRevisionName lastUpdatedTimestamp } template { metadata { annotations { key value } } spec { imagePullSecrets { name } volumes { name secret { secretName optional } persistentVolumeClaim { claimName readOnly } } containers { image env { name value valueFrom { secretKeyRef { name key optional } } } ports { name containerPort } resources { requests { cpu memory } limits { cpu memory } } volumeMounts { name mountPath readOnly } } } }`
+const appFields = `name creationTimestamp visibility traffic { revisionName percent } metadata { labels { key value } annotations { key value } } status { url internalUrl latestReadyRevisionName lastUpdatedTimestamp } template { metadata { annotations { key value } } spec { imagePullSecrets { name } volumes { name secret { secretName optional } persistentVolumeClaim { claimName readOnly } } containers { image command args readinessProbe { type path port initialDelaySeconds timeoutSeconds periodSeconds successThreshold failureThreshold } livenessProbe { type path port initialDelaySeconds timeoutSeconds periodSeconds successThreshold failureThreshold } env { name value valueFrom { secretKeyRef { name key optional } } } ports { name containerPort } resources { requests { cpu memory } limits { cpu memory } } volumeMounts { name mountPath readOnly } } } }`
 
 // ListApps lists the tenant's apps.
 func (c *Client) ListApps(ctx context.Context) ([]App, error) {

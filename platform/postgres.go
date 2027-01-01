@@ -14,6 +14,18 @@ type PostgresSpec struct {
 	Instances int             `json:"instances"`
 	Storage   PostgresStorage `json:"storage"`
 	Resources *Resources      `json:"resources,omitempty"`
+	// MajorVersion is the version of PostgreSQL, one of ListPostgresVersions.
+	// Nil takes the default one. It cannot be changed afterwards.
+	MajorVersion *int `json:"majorVersion,omitempty"`
+}
+
+// PostgresEndpoints is where apps of the tenant reach a cluster.
+type PostgresEndpoints struct {
+	// Host is the primary, for reading and writing.
+	Host string `json:"host"`
+	// ReadOnlyHost is the replicas; nil for a cluster of one instance.
+	ReadOnlyHost *string `json:"readOnlyHost"`
+	Port         int     `json:"port"`
 }
 
 // PostgresStatus is where a PostgreSQL cluster is.
@@ -22,14 +34,17 @@ type PostgresStatus struct {
 	URL            *string `json:"url"`
 	Instances      *int    `json:"instances"`
 	ReadyInstances *int    `json:"readyInstances"`
+	// Version is the release the cluster runs, for example "18.7".
+	Version *string `json:"version"`
 }
 
 // PostgresCluster is a managed PostgreSQL cluster of the tenant.
 type PostgresCluster struct {
-	Name      string          `json:"name"`
-	CreatedAt *string         `json:"creationTimestamp"`
-	Spec      PostgresSpec    `json:"spec"`
-	Status    *PostgresStatus `json:"status"`
+	Name      string            `json:"name"`
+	CreatedAt *string           `json:"creationTimestamp"`
+	Spec      PostgresSpec      `json:"spec"`
+	Status    *PostgresStatus   `json:"status"`
+	Endpoints PostgresEndpoints `json:"endpoints"`
 }
 
 // Ready reports whether every member of the cluster is up.
@@ -47,7 +62,7 @@ func (c *Client) postgresInput(in PostgresClusterInput) map[string]any {
 	return map[string]any{"name": in.Name, "namespace": c.cfg.tenant, "spec": in.Spec}
 }
 
-const postgresFields = `name creationTimestamp spec { instances storage { size } resources { requests { cpu memory } limits { cpu memory } } } status { phase url instances readyInstances }`
+const postgresFields = `name creationTimestamp endpoints { host readOnlyHost port } spec { instances majorVersion storage { size } resources { requests { cpu memory } limits { cpu memory } } } status { phase url instances readyInstances version }`
 
 // ListPostgresClusters lists the tenant's PostgreSQL clusters.
 func (c *Client) ListPostgresClusters(ctx context.Context) ([]PostgresCluster, error) {

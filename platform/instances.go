@@ -116,9 +116,11 @@ type InstanceVolume struct {
 // CreateInstanceInput describes a new instance.
 type CreateInstanceInput struct {
 	Name string `json:"name"`
-	// Template is the id of an InstanceTemplate.
-	Template string `json:"templateVmId"`
-	CPUs     int    `json:"cpus"`
+	// Template is the id of an InstanceTemplate. Give it or ImageID.
+	Template string `json:"templateVmId,omitempty"`
+	// ImageID is the id of an InstanceImage of the tenant.
+	ImageID int `json:"imageVmid,omitempty"`
+	CPUs    int `json:"cpus"`
 	// MemoryMB is the memory in mebibytes.
 	MemoryMB    int     `json:"memory"`
 	Description *string `json:"description,omitempty"`

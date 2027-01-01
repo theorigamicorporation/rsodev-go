@@ -98,6 +98,37 @@ follows [Semantic Versioning](https://semver.org/).
   `RotateCachePassword`, `DeleteCache` and `WaitCacheReady`. A cache names the
   secret that holds its password; the API never returns the password.
 
+- Inference token limits: `AIAPIKey.MonthlyTokenLimit` and
+  `TokensThisMonth`, `AIAPIKeyInput.MonthlyTokenLimit`,
+  `SetAIAPIKeyTokenLimit`; for one model `ListAIModelTokenLimits`,
+  `SetAIModelTokenLimit` and `RemoveAIModelTokenLimit`.
+- Quota changes: `RequestQuotaChange`, `PreviewQuotaChange`,
+  `ListQuotaChanges`, `WithdrawQuotaChange`; `QuotaUsage.DefaultLimit` and
+  `AutomaticUpTo`.
+- Access to buckets without an access key for apps, workers and scheduled
+  jobs: `GetBucketAccess`, `EnableBucketAccess`, `SetBucketAccess`,
+  `DisableBucketAccess`.
+- Bucket settings: versioning, public read, lifecycle and cross-origin rules,
+  default retention; `CreateBucketWithObjectLock`, `Bucket.UsageKnown` and
+  `ManagedBy`.
+- `CreateScopedStorageKey`: an access key limited to some buckets, and
+  `StorageKey.Scope`.
+- Apps: `Command`, `Args`, health checks (`Probe`), private apps
+  (`AppInput.Visibility`, `AppStatus.InternalURL`), `ListAppRevisions` and
+  `SetAppTraffic`.
+- PostgreSQL: the version of a new cluster, `ListPostgresVersions`,
+  `PostgresCluster.Endpoints` with the read-only host, connection pooling.
+- Notification channels of metric alert rules and
+  `MetricAlertRuleInput.ChannelIDs`.
+- Middlewares: IP allow list, rate limit, headers (with CORS and protective
+  headers) and compression.
+- DNS record types SRV and CAA.
+- Instance snapshots and images; `CreateInstanceInput.ImageID`.
+- Marketplace apps and instances.
+
 ### Changed
 
+- This version needs a platform that offers the above: reading apps, buckets,
+  access keys, PostgreSQL clusters, quotas, alert rules, middlewares and
+  inference keys asks for the new fields.
 - The module now needs Go 1.25 or newer.

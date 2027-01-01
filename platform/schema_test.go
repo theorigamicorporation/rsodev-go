@@ -112,6 +112,20 @@ func everyOperation(ctx context.Context, c *Client) {
 	_, _ = c.GetApp(ctx, "web")
 	_, _ = c.CreateApp(ctx, app)
 	_, _ = c.UpdateApp(ctx, app)
+	private := app
+	private.Visibility = AppPrivate
+	private.Template.Spec.Containers = []AppContainer{{Image: "i", Command: []string{"serve"}, Args: []string{},
+		ReadinessProbe: &Probe{Type: ProbeHTTP, Path: &text, Port: &n, InitialDelaySeconds: &n, TimeoutSeconds: &n, PeriodSeconds: &n, SuccessThreshold: &n, FailureThreshold: &n},
+		LivenessProbe:  &Probe{Type: ProbeNone}}}
+	_, _ = c.UpdateApp(ctx, private)
+	_, _ = c.ListAppRevisions(ctx, "web")
+	_, _ = c.SetAppTraffic(ctx, "web", []AppTraffic{{Revision: "web-00001", Percent: 90}, {Percent: 10}})
+	for _, workload := range []Workload{WorkloadApp, WorkloadWorker, WorkloadScheduledJob} {
+		_, _ = c.GetBucketAccess(ctx, workload, "web")
+		_, _ = c.EnableBucketAccess(ctx, workload, "web")
+		_, _ = c.SetBucketAccess(ctx, workload, "web", []BucketGrant{{Name: "assets", Access: BucketWrite}})
+		_, _ = c.DisableBucketAccess(ctx, workload, "web")
+	}
 	_ = c.DeleteApp(ctx, "web")
 	_, _ = c.AppLogs(ctx, "web", LogOptions{Pod: "p", Container: "c", TailLines: 10, SinceSeconds: 60, Previous: true})
 
@@ -120,6 +134,14 @@ func everyOperation(ctx context.Context, c *Client) {
 	_, _ = c.ListInstanceTemplates(ctx)
 	_, _ = c.CreateInstance(ctx, CreateInstanceInput{Name: "vm", Template: "1", CPUs: 2, MemoryMB: 2048, Description: &text, RootDiskGB: 20,
 		SSHKeyIDs: []string{"k"}, SSHKey: &text, Password: &text, AdditionalVolumes: []InstanceVolume{{SizeGB: 10, Type: DiskSSD}}})
+	_, _ = c.CreateInstance(ctx, CreateInstanceInput{Name: "vm", ImageID: 200, CPUs: 2, MemoryMB: 2048})
+	_, _ = c.ListInstanceSnapshots(ctx, 100)
+	_, _ = c.CreateInstanceSnapshot(ctx, 100, "before", "d", true)
+	_, _ = c.RollbackInstanceSnapshot(ctx, 100, "before", true)
+	_, _ = c.DeleteInstanceSnapshot(ctx, 100, "before")
+	_, _ = c.ListInstanceImages(ctx)
+	_, _ = c.CreateInstanceImage(ctx, 100, "golden", "")
+	_ = c.DeleteInstanceImage(ctx, 200)
 	_ = c.StartInstance(ctx, 100)
 	_ = c.StopInstance(ctx, 100)
 	_ = c.RebootInstance(ctx, 100)
@@ -152,13 +174,28 @@ func everyOperation(ctx context.Context, c *Client) {
 	_, _ = c.GetMetricAlertRule(ctx, "id")
 	_, _ = c.CreateMetricAlertRule(ctx, alert)
 	_, _ = c.UpdateMetricAlertRule(ctx, "id", alert)
+	alert.ChannelIDs = []string{"c"}
+	_, _ = c.UpdateMetricAlertRule(ctx, "id", alert)
 	_ = c.DeleteMetricAlertRule(ctx, "id")
+	_, _ = c.ListMetricAlertChannels(ctx)
+	_, _ = c.GetMetricAlertChannel(ctx, "c")
+	_, _ = c.CreateMetricAlertChannel(ctx, MetricAlertChannelInput{Name: "ops", Type: AlertChannelWebhook, URL: "https://example.com/hook", Secret: "0123456789abcdef", Enabled: true})
+	_, _ = c.CreateMetricAlertChannel(ctx, MetricAlertChannelInput{Name: "mail", Type: AlertChannelEmail, Recipients: []string{"ana@example.com"}})
+	_, _ = c.UpdateMetricAlertChannel(ctx, "c", MetricAlertChannelUpdate{Name: &text, URL: &text, Secret: &text, Recipients: []string{"ana@example.com"}, Enabled: &yes})
+	_ = c.TestMetricAlertChannel(ctx, "c")
+	_ = c.DeleteMetricAlertChannel(ctx, "c")
 
 	pg := PostgresClusterInput{Name: "db", Spec: PostgresSpec{Instances: 2, Storage: PostgresStorage{Size: "10Gi"}, Resources: &Resources{Requests: &ResourceList{CPU: &text}}}}
 	_, _ = c.ListPostgresClusters(ctx)
 	_, _ = c.GetPostgresCluster(ctx, "db")
 	_, _ = c.CreatePostgresCluster(ctx, pg)
 	_, _ = c.UpdatePostgresCluster(ctx, pg)
+	pg.Spec.MajorVersion = &n
+	_, _ = c.CreatePostgresCluster(ctx, pg)
+	_, _ = c.ListPostgresVersions(ctx)
+	_, _ = c.GetPostgresPooling(ctx, "db")
+	_, _ = c.SetPostgresPooler(ctx, PostgresPoolerInput{Cluster: "db", Type: PoolerReadOnly, PoolMode: PoolTransaction, PoolSize: 20, Instances: 2})
+	_ = c.RemovePostgresPooler(ctx, "db", PoolerReadWrite)
 	_ = c.DeletePostgresCluster(ctx, "db", true)
 	_, _ = c.ListPostgresDatabases(ctx, "db")
 	_, _ = c.CreatePostgresDatabase(ctx, PostgresDatabase{Cluster: "db", Name: "app", Owner: "app", ReclaimPolicy: &text})
@@ -173,10 +210,20 @@ func everyOperation(ctx context.Context, c *Client) {
 
 	_, _ = c.ListBuckets(ctx)
 	_, _ = c.CreateBucket(ctx, "assets")
+	_, _ = c.CreateBucketWithObjectLock(ctx, "audit", BucketObjectLock{DefaultRetentionDays: &n})
+	_, _ = c.GetBucketSettings(ctx, "assets")
+	_, _ = c.SetBucketVersioning(ctx, "assets", true)
+	_, _ = c.SetBucketPublicRead(ctx, "assets", true)
+	_, _ = c.SetBucketLifecycleRules(ctx, "assets", []BucketLifecycleRule{{Prefix: "tmp/", ExpireAfterDays: &n, ExpireOldVersionsAfterDays: &n, AbortUploadsAfterDays: &n}})
+	_, _ = c.SetBucketLifecycleRules(ctx, "assets", nil)
+	_, _ = c.SetBucketCORSRules(ctx, "assets", []BucketCORSRule{{AllowedOrigins: []string{"*"}, AllowedMethods: []string{"GET"}, AllowedHeaders: []string{"*"}, ExposedHeaders: []string{"etag"}, MaxAgeSeconds: &n}})
+	_, _ = c.SetBucketDefaultRetention(ctx, "audit", 30)
+	_, _ = c.SetBucketDefaultRetention(ctx, "audit", 0)
 	_ = c.DeleteBucket(ctx, "assets")
 	_, _ = c.ObjectStorageInfo(ctx)
 	_, _ = c.ListStorageKeys(ctx)
 	_, _ = c.CreateStorageKey(ctx, "ci")
+	_, _ = c.CreateScopedStorageKey(ctx, "ci", []BucketGrant{{Name: "assets", Access: BucketRead}})
 	_ = c.DeleteStorageKey(ctx, "ci")
 	_, _ = c.ListBucketNotifications(ctx, "assets")
 	_, _ = c.CreateBucketNotification(ctx, BucketNotificationInput{Bucket: "assets", Events: []string{"CREATED"}, KeyPrefix: "in/", KeySuffix: ".jpg", Queue: "uploads"})
@@ -266,6 +313,13 @@ func everyOperation(ctx context.Context, c *Client) {
 	_, _ = c.CreateMiddleware(ctx, Middleware{Name: "r", Type: MiddlewareRedirectRegex, RedirectRegex: &RedirectRegex{Regex: "a", Replacement: "b", Permanent: true}})
 	_, _ = c.CreateMiddleware(ctx, Middleware{Name: "s", Type: MiddlewareRedirectScheme, RedirectScheme: &RedirectScheme{Scheme: "https", Port: &text}})
 	_, _ = c.CreateMiddleware(ctx, Middleware{Name: "p", Type: MiddlewareStripPrefix, StripPrefix: &StripPrefix{Prefixes: []string{"/api"}}})
+	_, _ = c.CreateMiddleware(ctx, Middleware{Name: "office", Type: MiddlewareIPAllowList, IPAllowList: &IPAllowList{SourceRanges: []string{"198.51.100.0/24"}}})
+	_, _ = c.CreateMiddleware(ctx, Middleware{Name: "slow", Type: MiddlewareRateLimit, RateLimit: &RateLimit{Average: 10, PeriodSeconds: 60, Burst: 20}})
+	frame := "DENY"
+	_, _ = c.CreateMiddleware(ctx, Middleware{Name: "h", Type: MiddlewareHeaders, Headers: &Headers{Request: []Header{{Name: "X-A", Value: "b"}}, Response: []Header{{Name: "Server"}},
+		CORS:     &CORS{AllowOrigins: []string{"https://www.example.com"}, AllowMethods: []string{"GET"}, AllowHeaders: []string{"x"}, ExposeHeaders: []string{"y"}, AllowCredentials: true, MaxAgeSeconds: &n},
+		Security: &SecurityHeaders{HSTSSeconds: 31536000, HSTSIncludeSubdomains: true, HSTSPreload: true, FrameOptions: &frame, ContentTypeNosniff: true, ReferrerPolicy: &text, ContentSecurityPolicy: &text, PermissionsPolicy: &text}}})
+	_, _ = c.CreateMiddleware(ctx, Middleware{Name: "gz", Type: MiddlewareCompress, Compress: &Compress{MinResponseBodyBytes: &n}})
 	_ = c.DeleteMiddleware(ctx, "auth")
 
 	_, _ = c.DNSAvailable(ctx)
@@ -360,6 +414,27 @@ func everyOperation(ctx context.Context, c *Client) {
 	_, _ = c.GetAIModel(ctx, "qwen3:8b")
 	_, _ = c.ListAIAPIKeys(ctx)
 	_, _ = c.CreateAIAPIKey(ctx, AIAPIKeyInput{Name: "ci", Models: []string{"qwen3"}, ExpiresAt: time.Now().Add(time.Hour)})
+	_, _ = c.CreateAIAPIKey(ctx, AIAPIKeyInput{Name: "ci", MonthlyTokenLimit: 1000})
+	_, _ = c.SetAIAPIKeyTokenLimit(ctx, "abc", 2000)
+	_, _ = c.SetAIAPIKeyTokenLimit(ctx, "abc", 0)
+	_, _ = c.ListAIModelTokenLimits(ctx)
+	_, _ = c.SetAIModelTokenLimit(ctx, "qwen3", 0)
+	_, _ = c.RemoveAIModelTokenLimit(ctx, "qwen3")
 	_ = c.RevokeAIAPIKey(ctx, "abc")
+
+	_, _ = c.ListQuotaChanges(ctx)
+	_, _ = c.PreviewQuotaChange(ctx, "queues", 30)
+	_, _ = c.RequestQuotaChange(ctx, "queues", 30, "One per shop")
+	_, _ = c.WithdrawQuotaChange(ctx, "id")
+
+	_, _ = c.ListMarketplaceApps(ctx)
+	_, _ = c.ListMarketplaceInstances(ctx)
+	_, _ = c.GetMarketplaceInstance(ctx, "abcdefgh")
+	_, _ = c.InstallMarketplaceApp(ctx, MarketplaceInstallInput{App: "files", Plan: "small", AdminEmail: "ana@example.com", Slug: "acme-files"})
+	_, _ = c.ChangeMarketplacePlan(ctx, "abcdefgh", "large")
+	_, _ = c.AttachMarketplaceDomain(ctx, "abcdefgh", "files.example.com")
+	_, _ = c.DetachMarketplaceDomain(ctx, "abcdefgh", "files.example.com")
+	_, _ = c.TerminateMarketplaceInstance(ctx, "abcdefgh")
+	_, _ = c.RestoreMarketplaceInstance(ctx, "abcdefgh")
 	_, _ = c.WaitForTask(ctx, "task", time.Millisecond)
 }

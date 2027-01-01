@@ -13,8 +13,10 @@ type AiApiKey {
   id: ID!
   lastUsedAt: DateTime
   models: [String!]!
+  monthlyTokenLimit: Float
   name: String!
   preview: String!
+  tokensThisMonth: Float
 }
 
 type AiModel {
@@ -47,8 +49,15 @@ enum AiModelStatus {
   READY
 }
 
+type AiModelTokenLimit {
+  limit: Float!
+  model: String!
+  used: Float!
+}
+
 type AiModelUsage {
   currency: String!
+  model: String!
   requests: Int!
 }
 
@@ -61,6 +70,8 @@ type App {
   namespace: String!
   status: AppStatus!
   template: AppTemplate!
+  traffic: [AppTrafficTarget!]!
+  visibility: AppVisibility!
 }
 
 type AppContainer {
@@ -68,8 +79,10 @@ type AppContainer {
   command: [String!]!
   env: [EnvVar!]
   image: String!
+  livenessProbe: ContainerProbe
   name: String
   ports: [ContainerPort]
+  readinessProbe: ContainerProbe
   resources: ResourceRequirements
   volumeMounts: [VolumeMount!]
 }
@@ -92,6 +105,13 @@ input AppEstimateInput {
   count: Int
   ramGb: Float!
   vcpu: Float!
+}
+
+type AppIdentity {
+  buckets: [ObjectStorageKeyBucket!]!
+  enabled: Boolean!
+  lastUsedAt: String
+  sharesVolumesWith: [String!]!
 }
 
 input AppInput {
@@ -122,7 +142,41 @@ input AppMetadataInput {
   labels: [LabelInput!]
 }
 
+type AppRevision {
+  createdAt: String
+  images: [String!]!
+  latest: Boolean!
+  message: String
+  missing: [AppRevisionReference!]!
+  name: String!
+  state: AppRevisionState!
+  trafficPercent: Int!
+}
+
+type AppRevisionList {
+  items: [AppRevision!]!
+  total: Int!
+}
+
+type AppRevisionReference {
+  key: String
+  kind: AppRevisionReferenceKind!
+  name: String!
+}
+
+enum AppRevisionReferenceKind {
+  SECRET
+  VOLUME
+}
+
+enum AppRevisionState {
+  DEPLOYING
+  FAILED
+  READY
+}
+
 type AppStatus {
+  internalUrl: String
   lastUpdatedTimestamp: String
   latestReadyRevisionName: String
   url: String
@@ -156,6 +210,17 @@ input AppTemplateSpecInput {
   containers: [AppContainerInput!]!
   imagePullSecrets: [ImagePullSecretInput!]
   volumes: [AppVolumeSourceInput!]
+}
+
+type AppTrafficTarget {
+  latest: Boolean!
+  percent: Int!
+  revisionName: String
+}
+
+input AppTrafficTargetInput {
+  percent: Int!
+  revisionName: String
 }
 
 enum AppVisibility {
@@ -207,15 +272,55 @@ type Bucket {
   bucket: String!
   createdAt: String
   endpoint: String!
+  managedBy: String
   name: String!
   objectCount: Float!
   region: String!
   sizeBytes: Float!
+  usageKnown: Boolean!
+}
+
+enum BucketCorsMethod {
+  DELETE
+  GET
+  HEAD
+  POST
+  PUT
+}
+
+type BucketCorsRule {
+  allowedHeaders: [String!]!
+  allowedMethods: [BucketCorsMethod!]!
+  allowedOrigins: [String!]!
+  exposedHeaders: [String!]!
+  maxAgeSeconds: Int
+}
+
+input BucketCorsRuleInput {
+  allowedHeaders: [String!]
+  allowedMethods: [BucketCorsMethod!]!
+  allowedOrigins: [String!]!
+  exposedHeaders: [String!]
+  maxAgeSeconds: Int
 }
 
 enum BucketEvent {
   CREATED
   REMOVED
+}
+
+type BucketLifecycleRule {
+  abortUploadsAfterDays: Int
+  expireAfterDays: Int
+  expireOldVersionsAfterDays: Int
+  prefix: String!
+}
+
+input BucketLifecycleRuleInput {
+  abortUploadsAfterDays: Int
+  expireAfterDays: Int
+  expireOldVersionsAfterDays: Int
+  prefix: String
 }
 
 type BucketNotification {
@@ -235,8 +340,29 @@ type BucketNotification {
   topic: String
 }
 
+type BucketObjectLock {
+  defaultRetentionDays: Int
+}
+
 input BucketObjectLockInput {
   defaultRetentionDays: Int
+}
+
+type BucketSettings {
+  corsRules: [BucketCorsRule!]!
+  lifecycleAvailable: Boolean!
+  lifecycleRules: [BucketLifecycleRule!]!
+  name: String!
+  objectLock: BucketObjectLock
+  publicRead: Boolean!
+  publicUrl: String
+  versioning: BucketVersioning!
+}
+
+enum BucketVersioning {
+  ENABLED
+  OFF
+  SUSPENDED
 }
 
 type Cache {
@@ -343,6 +469,17 @@ input ContainerPortInput {
   name: String
 }
 
+type ContainerProbe {
+  failureThreshold: Int
+  initialDelaySeconds: Int
+  path: String
+  periodSeconds: Int
+  port: Int
+  successThreshold: Int
+  timeoutSeconds: Int
+  type: ContainerProbeType!
+}
+
 input ContainerProbeInput {
   failureThreshold: Int
   initialDelaySeconds: Int
@@ -388,6 +525,7 @@ type CostEstimateLine {
 input CreateAiApiKeyInput {
   expiresAt: DateTime
   models: [String!]
+  monthlyTokenLimit: Float
   name: String!
 }
 
@@ -455,6 +593,15 @@ input CreateInstanceInput {
   sshKey: String
   sshKeyIds: [ID!]
   templateVmId: String
+}
+
+input CreateMetricAlertChannelInput {
+  enabled: Boolean
+  name: String!
+  recipients: [String!]
+  secret: String
+  type: MetricAlertChannelType!
+  url: String
 }
 
 input CreateMiddlewareInput {
@@ -766,6 +913,16 @@ enum FirewallProtocol {
   UDP
 }
 
+enum HealthState {
+  DEGRADED
+  DOWN
+  OK
+}
+
+type HealthStatus {
+  status: HealthState!
+}
+
 type IamPrincipal {
   cluster: String
   effectivePermissions: [String!]!
@@ -814,7 +971,11 @@ enum IngressFrameOptions {
 
 type IngressMiddleware {
   basicAuth: IngressMiddlewareBasicAuth
+  compress: IngressMiddlewareCompress
+  headers: IngressMiddlewareHeaders
+  ipAllowList: IngressMiddlewareIpAllowList
   name: String!
+  rateLimit: IngressMiddlewareRateLimit
   redirectRegex: IngressMiddlewareRedirectRegex
   redirectScheme: IngressMiddlewareRedirectScheme
   stripPrefix: IngressMiddlewareStripPrefix
@@ -830,8 +991,21 @@ input IngressMiddlewareBasicAuthInput {
   username: String!
 }
 
+type IngressMiddlewareCompress {
+  minResponseBodyBytes: Int
+}
+
 input IngressMiddlewareCompressInput {
   minResponseBodyBytes: Int
+}
+
+type IngressMiddlewareCors {
+  allowCredentials: Boolean!
+  allowHeaders: [String!]!
+  allowMethods: [String!]!
+  allowOrigins: [String!]!
+  exposeHeaders: [String!]!
+  maxAgeSeconds: Int
 }
 
 input IngressMiddlewareCorsInput {
@@ -843,9 +1017,21 @@ input IngressMiddlewareCorsInput {
   maxAgeSeconds: Int
 }
 
+type IngressMiddlewareHeader {
+  name: String!
+  value: String!
+}
+
 input IngressMiddlewareHeaderInput {
   name: String!
   value: String
+}
+
+type IngressMiddlewareHeaders {
+  cors: IngressMiddlewareCors
+  request: [IngressMiddlewareHeader!]!
+  response: [IngressMiddlewareHeader!]!
+  security: IngressMiddlewareSecurityHeaders
 }
 
 input IngressMiddlewareHeadersInput {
@@ -855,6 +1041,10 @@ input IngressMiddlewareHeadersInput {
   security: IngressMiddlewareSecurityHeadersInput
 }
 
+type IngressMiddlewareIpAllowList {
+  sourceRanges: [String!]!
+}
+
 input IngressMiddlewareIpAllowListInput {
   sourceRanges: [String!]!
 }
@@ -862,6 +1052,12 @@ input IngressMiddlewareIpAllowListInput {
 type IngressMiddlewareListResult {
   items: [IngressMiddleware!]!
   total: Int!
+}
+
+type IngressMiddlewareRateLimit {
+  average: Int!
+  burst: Int!
+  periodSeconds: Int!
 }
 
 input IngressMiddlewareRateLimitInput {
@@ -892,6 +1088,17 @@ input IngressMiddlewareRedirectSchemeInput {
   permanent: Boolean
   port: String
   scheme: String!
+}
+
+type IngressMiddlewareSecurityHeaders {
+  contentSecurityPolicy: String
+  contentTypeNosniff: Boolean!
+  frameOptions: IngressFrameOptions
+  hstsIncludeSubdomains: Boolean!
+  hstsPreload: Boolean!
+  hstsSeconds: Int!
+  permissionsPolicy: String
+  referrerPolicy: String
 }
 
 input IngressMiddlewareSecurityHeadersInput {
@@ -934,6 +1141,13 @@ type IngressRoute {
 type IngressRouteListResult {
   items: [IngressRoute!]!
   total: Int!
+}
+
+input InstallMarketplaceAppInput {
+  adminEmail: String!
+  app: String!
+  plan: String!
+  slug: String
 }
 
 type Instance {
@@ -1043,8 +1257,47 @@ input InstanceFirewallRuleInput {
   sport: String
 }
 
+type InstanceImage {
+  createdAt: DateTime
+  deleting: Boolean!
+  description: String
+  name: String!
+  sizeGib: Float
+  sourceVmid: Int
+  status: InstanceImageStatus!
+  taskId: ID
+  vmid: Int!
+}
+
+type InstanceImageList {
+  items: [InstanceImage!]!
+  total: Int!
+}
+
+enum InstanceImageStatus {
+  AVAILABLE
+  CREATING
+  FAILED
+}
+
 type InstanceListResult {
   items: [Instance!]!
+  total: Int!
+}
+
+type InstanceSnapshot {
+  created: DateTime
+  description: String
+  includesRam: Boolean!
+  name: String!
+  parent: String
+}
+
+type InstanceSnapshotList {
+  current: String
+  items: [InstanceSnapshot!]!
+  limit: Int!
+  supported: Boolean
   total: Int!
 }
 
@@ -1052,6 +1305,7 @@ type InstanceTemplate {
   description: String
   id: ID!
   name: String!
+  ram: Int!
 }
 
 type InstanceTemplateListResult {
@@ -1095,6 +1349,84 @@ input List {
   sort: String
 }
 
+type MarketplaceApp {
+  backups: Boolean!
+  defaultVersion: String!
+  description: String!
+  id: String!
+  plans: [MarketplacePlan!]!
+  selfServiceInstall: Boolean!
+  title: String!
+}
+
+type MarketplaceInstance {
+  adminEmail: String!
+  app: String!
+  createdAt: String!
+  customDomains: [String!]!
+  deleteAfter: String
+  health: MarketplaceInstanceHealth!
+  id: ID!
+  plan: String!
+  slug: String!
+  state: MarketplaceInstanceState!
+  statusMessage: String
+  storageLimitBytes: Float
+  storageUsedBytes: Float
+  terminatedAt: String
+  url: String!
+  userCount: Int
+  userLimit: Int
+  version: String!
+}
+
+enum MarketplaceInstanceHealth {
+  FAILED
+  PROGRESSING
+  READY
+  SUSPENDED
+  UNKNOWN
+}
+
+enum MarketplaceInstanceState {
+  ACTIVE
+  DELETED
+  FAILED
+  PROVISIONING
+  SUSPENDED
+  TERMINATED
+  TERMINATING
+}
+
+type MarketplacePlan {
+  id: String!
+  storageBytes: Float
+  title: String!
+  userLimit: Int
+}
+
+type MetricAlertChannel {
+  createdAt: String!
+  createdBy: String!
+  destination: String
+  enabled: Boolean!
+  hasSecret: Boolean!
+  id: ID!
+  lastAttemptAt: String
+  lastDeliveredAt: String
+  lastError: String
+  lastStatus: MetricAlertNotificationStatus
+  name: String!
+  recipients: [String!]!
+  type: MetricAlertChannelType!
+  updatedAt: String!
+}
+
+enum MetricAlertChannelType {
+  EMAIL
+  WEBHOOK
+}
+
 enum MetricAlertKind {
   APP
   POSTGRES
@@ -1111,7 +1443,30 @@ enum MetricAlertMetric {
   RESTARTS
 }
 
+type MetricAlertNotification {
+  createdAt: String!
+  finishedAt: String
+  id: ID!
+  kind: MetricAlertNotificationKind!
+  lastError: String
+  status: MetricAlertNotificationStatus!
+}
+
+enum MetricAlertNotificationKind {
+  FIRED
+  RESOLVED
+  TEST
+}
+
+enum MetricAlertNotificationStatus {
+  CANCELLED
+  DELIVERED
+  FAILED
+  PENDING
+}
+
 type MetricAlertRule {
+  channelIds: [ID!]!
   createdAt: String!
   createdBy: String!
   durationMinutes: Int!
@@ -1176,7 +1531,9 @@ type Mutation {
   addSshKey(input: AddSshKeyInput!): SshKey!
   addTenantClusterPool(cluster: String!, pool: TenantClusterPoolInput!): TenantCluster!
   attachInstanceVolume(input: AttachInstanceVolumeInput!): Boolean!
+  attachMarketplaceInstanceDomain(host: String!, id: ID!): MarketplaceInstance!
   backupPostgresCluster(clusterId: ID, clusterName: String!, namespace: String): BackupEntry!
+  changeMarketplaceInstancePlan(id: ID!, plan: String!): MarketplaceInstance!
   createAiApiKey(input: CreateAiApiKeyInput!): CreatedAiApiKey!
   createApp(clusterId: ID, input: AppInput!): App!
   createBucket(name: String!, objectLock: BucketObjectLockInput): Bucket!
@@ -1190,6 +1547,9 @@ type Mutation {
   createIngressRoute(input: CreateIngressRouteInput!): IngressRoute!
   createInstance(input: CreateInstanceInput!): String!
   createInstanceBackupSchedule(input: CreateInstanceBackupScheduleInput!): InstanceBackupSchedule!
+  createInstanceImage(description: String, name: String!, vmid: Int!): ID!
+  createInstanceSnapshot(description: String, includeRam: Boolean, name: String!, vmid: Int!): ID!
+  createMetricAlertChannel(input: CreateMetricAlertChannelInput!): MetricAlertChannel!
   createMetricAlertRule(input: MetricAlertRuleInput!): MetricAlertRule!
   createMiddleware(input: CreateMiddlewareInput!): IngressMiddleware!
   createObjectStorageKey(buckets: [ObjectStorageKeyBucketInput!], name: String!): ObjectStorageKeySecret!
@@ -1222,7 +1582,10 @@ type Mutation {
   deleteInstance(vmid: Int!): Boolean!
   deleteInstanceBackupSchedule(id: ID!, vmid: Int!): Boolean!
   deleteInstanceFirewallRule(digest: String!, pos: Int!, vmid: Int!): InstanceFirewall!
+  deleteInstanceImage(vmid: Int!): Boolean!
+  deleteInstanceSnapshot(name: String!, vmid: Int!): ID!
   deleteInstanceVolume(input: InstanceVolumeInput!): Boolean!
+  deleteMetricAlertChannel(id: ID!): Boolean!
   deleteMetricAlertRule(id: ID!): Boolean!
   deleteMiddleware(id: ID!): Boolean!
   deleteObjectStorageKey(name: String!): Boolean!
@@ -1244,9 +1607,17 @@ type Mutation {
   deleteVolume(name: String!): Boolean!
   deleteWorker(name: String!): Boolean!
   detachInstanceVolume(input: InstanceVolumeInput!): Boolean!
+  detachMarketplaceInstanceDomain(host: String!, id: ID!): MarketplaceInstance!
+  disableAppIdentity(clusterId: ID, name: String!): AppIdentity!
+  disableScheduledJobIdentity(name: String!): WorkloadIdentity!
+  disableWorkerIdentity(name: String!): WorkloadIdentity!
+  enableAppIdentity(clusterId: ID, name: String!): AppIdentity!
   enablePostgresBackups(clusterId: ID, clusterName: String!, namespace: String, retention: String!): PostgresBackupOverview!
+  enableScheduledJobIdentity(name: String!): WorkloadIdentity!
+  enableWorkerIdentity(name: String!): WorkloadIdentity!
   exposeHost(input: ExposeHostInput!, namespace: String): Exposure!
   grantPermissions(permissions: [String!]!, username: String!): IamPrincipal!
+  installMarketplaceApp(input: InstallMarketplaceAppInput!): MarketplaceInstance!
   issueDockerRegistryCredentials(input: IssueDockerRegistryCredentialsInput!): DockerRegistryCredentials!
   moveInstanceFirewallRule(digest: String!, pos: Int!, to: Int!, vmid: Int!): InstanceFirewall!
   moveInstanceVolume(input: MoveInstanceVolumeInput!): Boolean!
@@ -1255,34 +1626,52 @@ type Mutation {
   registerDomain(createZoneWhenVerified: Boolean, domain: String!): Domain!
   removeDomain(domain: String!): Boolean!
   removePostgresBackupSchedule(clusterId: ID, clusterName: String!, namespace: String): Boolean!
+  removePostgresPooler(clusterId: ID, clusterName: String!, namespace: String, type: PostgresPoolerType): Boolean!
   removeTenantClusterPool(cluster: String!, pool: String!): TenantCluster!
   renamePersonalSshKey(id: ID!, name: String!): SshKey!
   renameSshKey(id: ID!, name: String!): SshKey!
+  requestQuotaChange(input: RequestQuotaChangeInput!): QuotaChangeRequest!
   resizeInstance(input: ResizeInstanceInput!): Boolean!
   resizeInstanceDisk(input: ResizeInstanceDiskInput!): Boolean!
   restartCache(name: String!): Cache!
   restartWorker(name: String!): Worker!
+  restoreMarketplaceInstance(id: ID!): MarketplaceInstance!
   restorePostgresCluster(clusterId: ID, input: RestorePostgresClusterInput!, namespace: String): PostgresCluster!
   resumeQueueWebhook(name: String!): QueueWebhook!
   revokeAiApiKey(id: ID!): Boolean!
   revokePermissions(permissions: [String!]!, username: String!): IamPrincipal!
+  rollbackInstanceSnapshot(name: String!, start: Boolean, vmid: Int!): ID!
   rotateCachePassword(name: String!): Cache!
   rotateServiceAccountToken(id: ID!): RotateServiceAccountTokenPayload!
   runScheduledJob(name: String!): ScheduledJobRun!
   runScheduledMessage(name: String!): ScheduledMessage!
   scaleTenantClusterPool(cluster: String!, pool: String!, replicas: Int!): TenantCluster!
+  setAiApiKeyTokenLimit(id: ID!, monthlyTokenLimit: Float): AiApiKey!
+  setAiModelTokenLimit(limit: Float, model: String!): [AiModelTokenLimit!]!
+  setAppIdentityBuckets(buckets: [ObjectStorageKeyBucketInput!]!, clusterId: ID, name: String!): AppIdentity!
+  setAppTraffic(clusterId: ID, name: String!, traffic: [AppTrafficTargetInput!]!): App!
+  setBucketCorsRules(name: String!, rules: [BucketCorsRuleInput!]!): BucketSettings!
+  setBucketDefaultRetention(days: Int, name: String!): BucketSettings!
+  setBucketLifecycleRules(name: String!, rules: [BucketLifecycleRuleInput!]!): BucketSettings!
+  setBucketPublicRead(name: String!, publicRead: Boolean!): BucketSettings!
+  setBucketVersioning(enabled: Boolean!, name: String!): BucketSettings!
   setInstanceFirewallOptions(input: InstanceFirewallOptionsInput!, vmid: Int!): InstanceFirewall!
   setPostgresBackupSchedule(clusterId: ID, clusterName: String!, input: PostgresBackupScheduleInput!, namespace: String): PostgresBackupOverview!
+  setPostgresPooler(clusterId: ID, input: PostgresPoolerInput!, namespace: String): PostgresPooler!
   setPrincipalAccess(input: SetPrincipalAccessInput!): IamPrincipal!
   setResourceLabels(labels: [ResourceLabelInput!]!, name: String!, resourceType: String!): ResourceLabels!
+  setScheduledJobIdentityBuckets(buckets: [ObjectStorageKeyBucketInput!]!, name: String!): WorkloadIdentity!
   setScheduledJobSuspended(name: String!, suspended: Boolean!): ScheduledJob!
   setServiceAccountActive(input: SetServiceAccountActiveInput!): ServiceAccount!
   setTenantClusterPoolAutoscaling(autoscaling: TenantClusterPoolAutoscalingInput, cluster: String!, pool: String!): TenantCluster!
+  setWorkerIdentityBuckets(buckets: [ObjectStorageKeyBucketInput!]!, name: String!): WorkloadIdentity!
   setWorkerPaused(name: String!, paused: Boolean!): Worker!
   startInstance(vmid: Int!): Boolean!
   stopInstance(vmid: Int!): Boolean!
   tenantClusterKubeconfig(kind: TenantClusterKubeconfigKind!, name: String!): String!
   tenantClusterToken(name: String!, ttlSeconds: Int!): TenantClusterToken!
+  terminateMarketplaceInstance(id: ID!): MarketplaceInstance!
+  testMetricAlertChannel(id: ID!): MetricAlertNotification!
   unexposeHost(host: String!, namespace: String): Boolean!
   updateApp(clusterId: ID, input: AppInput!): App!
   updateCache(input: UpdateCacheInput!): Cache!
@@ -1290,6 +1679,7 @@ type Mutation {
   updateIamRole(input: IamRoleInput!): IamRole!
   updateInstanceBackupSchedule(input: UpdateInstanceBackupScheduleInput!): InstanceBackupSchedule!
   updateInstanceFirewallRule(digest: String!, pos: Int!, rule: InstanceFirewallRuleInput!, vmid: Int!): InstanceFirewall!
+  updateMetricAlertChannel(id: ID!, input: UpdateMetricAlertChannelInput!): MetricAlertChannel!
   updateMetricAlertRule(id: ID!, input: MetricAlertRuleInput!): MetricAlertRule!
   updatePostgresCluster(clusterId: ID, input: PostgresClusterInput!): PostgresCluster!
   updatePostgresDatabase(clusterId: ID, input: UpdateDatabaseInput!, namespace: String): Database!
@@ -1300,6 +1690,7 @@ type Mutation {
   updateWorker(input: WorkerInput!): Worker!
   upgradeTenantCluster(cluster: String!, version: String!): TenantCluster!
   verifyDomain(domain: String!): Domain!
+  withdrawQuotaChange(id: ID!): QuotaChangeRequest!
 }
 
 type MyUser {
@@ -1317,6 +1708,7 @@ type NetworkInterface {
 }
 
 type NetworkInterfaceConfig {
+  model: String
   queues: String
   zone: Zone
 }
@@ -1336,6 +1728,7 @@ type ObjectStorageInfo {
   endpoint: String!
   pathStyle: Boolean!
   region: String!
+  scopedKeys: Boolean!
 }
 
 type ObjectStorageKey {
@@ -1351,6 +1744,7 @@ enum ObjectStorageKeyAccess {
 }
 
 type ObjectStorageKeyBucket {
+  access: ObjectStorageKeyAccess!
   name: String!
 }
 
@@ -1438,6 +1832,7 @@ input PostgresBackupScheduleInput {
 type PostgresCluster {
   creationTimestamp: String
   deleting: Boolean!
+  endpoints: PostgresEndpoints!
   metadata: PostgresClusterMetadata
   name: String!
   namespace: String!
@@ -1495,6 +1890,12 @@ input PostgresConfigInput {
   parameters: PostgresParametersInput
 }
 
+type PostgresEndpoints {
+  host: String!
+  port: Int!
+  readOnlyHost: String
+}
+
 input PostgresEstimateInput {
   diskGb: Float!
   ramGb: Float!
@@ -1517,10 +1918,53 @@ input PostgresParametersInput {
   work_mem: String
 }
 
+enum PostgresPoolMode {
+  SESSION
+  TRANSACTION
+}
+
+type PostgresPooler {
+  host: String!
+  instances: Int!
+  maxClientConnections: Int!
+  poolMode: PostgresPoolMode!
+  poolSize: Int!
+  port: Int!
+  readyInstances: Int
+  status: String!
+  type: PostgresPoolerType!
+}
+
+input PostgresPoolerInput {
+  clusterName: String!
+  instances: Int
+  poolMode: PostgresPoolMode
+  poolSize: Int
+  type: PostgresPoolerType
+}
+
+enum PostgresPoolerType {
+  RO
+  RW
+}
+
+type PostgresPooling {
+  available: Boolean!
+  instanceRamGb: Float!
+  instanceVcpu: Float!
+  poolers: [PostgresPooler!]!
+}
+
 type PostgresRecoveryWindow {
   continuousArchiving: Boolean!
   from: String
   to: String
+}
+
+type PostgresVersion {
+  isDefault: Boolean!
+  majorVersion: Int!
+  version: String!
 }
 
 type ProductUsage {
@@ -1530,11 +1974,15 @@ type ProductUsage {
 type Query {
   aiApiKeys: [AiApiKey!]!
   aiModel(name: String!): AiModel
+  aiModelTokenLimits: [AiModelTokenLimit!]!
   aiModels(list: List): AiModelListResult!
   app(clusterId: ID, name: String!, namespace: String): App
+  appIdentity(clusterId: ID, name: String!): AppIdentity!
   appLogs(clusterId: ID, container: String, name: String!, namespace: String, pod: String, previous: Boolean, sinceSeconds: Int, tailLines: Int): AppLogs!
+  appRevisions(clusterId: ID, name: String!, namespace: String): AppRevisionList!
   apps(clusterId: ID, namespace: String): AppListResult!
   bucketNotifications(bucket: String): [BucketNotification!]!
+  bucketSettings(name: String!): BucketSettings!
   buckets: [Bucket!]!
   cache(name: String!): Cache!
   cacheMemory(name: String!): CacheMemory!
@@ -1555,6 +2003,7 @@ type Query {
   exposuresAvailable: Boolean!
   externalService(id: ID!): ExternalService!
   externalServices(list: List): ExternalServiceListResult!
+  health: HealthStatus!
   iamPrincipals(permission: String): [IamPrincipal!]!
   iamRoles: [IamRole!]!
   ingressRoute(id: ID!): IngressRoute!
@@ -1562,8 +2011,15 @@ type Query {
   instance(id: ID!): Instance!
   instanceBackupSchedules(vmid: Int!): InstanceBackupScheduleList!
   instanceFirewall(vmid: Int!): InstanceFirewall!
+  instanceImages: InstanceImageList!
+  instanceSnapshots(vmid: Int!): InstanceSnapshotList!
   instanceTemplates: InstanceTemplateListResult!
   instances: InstanceListResult!
+  marketplaceApps: [MarketplaceApp!]!
+  marketplaceInstance(id: ID!): MarketplaceInstance
+  marketplaceInstances(app: String, state: MarketplaceInstanceState): [MarketplaceInstance!]!
+  metricAlertChannel(id: ID!): MetricAlertChannel!
+  metricAlertChannels: [MetricAlertChannel!]!
   metricAlertRule(id: ID!): MetricAlertRule!
   metricAlertRules: [MetricAlertRule!]!
   middleware(id: ID!): IngressMiddleware!
@@ -1578,6 +2034,8 @@ type Query {
   postgresClusterByCluster(clusterId: ID, name: String!, namespace: String): PostgresCluster
   postgresClustersByCluster(clusterId: ID, namespace: String): PostgresClusterListResult!
   postgresDatabasesByCluster(clusterId: ID, clusterName: String!, namespace: String, partial: Boolean): DatabaseListResult!
+  postgresPooling(clusterId: ID, clusterName: String!, namespace: String): PostgresPooling!
+  postgresVersions: [PostgresVersion!]!
   queue(name: String!): Queue!
   queueCredentials: [QueueCredential!]!
   queueWebhook(name: String!): QueueWebhook!
@@ -1585,10 +2043,13 @@ type Query {
   queues: [Queue!]!
   queuesInfo: QueuesInfo!
   quota: [QuotaUsage!]!
+  quotaChangePreview(limit: Float!, name: String!): QuotaChangePreview!
+  quotaChangeRequests: [QuotaChangeRequest!]!
   ready: Boolean!
   resourceLabels(name: String, resourceType: String!): [ResourceLabels!]!
   resourceTypes: [ResourceType!]!
   scheduledJob(name: String!): ScheduledJob!
+  scheduledJobIdentity(name: String!): WorkloadIdentity!
   scheduledJobLogs(name: String!, pod: String, run: String, sinceSeconds: Int, tailLines: Int): ScheduledJobLogs!
   scheduledJobRuns(limit: Int, name: String!): [ScheduledJobRun!]!
   scheduledJobs: ScheduledJobsResult!
@@ -1612,6 +2073,7 @@ type Query {
   usage: UsageSummary!
   volumes(partial: Boolean): TenantVolumesResult!
   worker(name: String!): Worker!
+  workerIdentity(name: String!): WorkloadIdentity!
   workerLogs(name: String!, pod: String, previous: Boolean, sinceSeconds: Int, tailLines: Int): WorkerLogs!
   workerOptions: WorkerOptions!
   workers: WorkersResult!
@@ -1699,10 +2161,51 @@ type QueuesInfo {
   vhost: String
 }
 
+enum QuotaChangeOutcome {
+  AUTOMATIC
+  NEEDS_APPROVAL
+}
+
+type QuotaChangePreview {
+  outcome: QuotaChangeOutcome
+  problem: String
+}
+
+type QuotaChangeRequest {
+  createdAt: String!
+  decidedAt: String
+  decisionNote: String
+  grantedLimit: Float
+  id: ID!
+  limitBefore: Float!
+  name: String!
+  reason: String!
+  requestedBy: String!
+  requestedLimit: Float!
+  status: QuotaChangeRequestStatus!
+  used: Float!
+}
+
+enum QuotaChangeRequestStatus {
+  APPROVED
+  AUTO_APPROVED
+  DENIED
+  PENDING
+  WITHDRAWN
+}
+
 type QuotaUsage {
+  automaticUpTo: Float
+  defaultLimit: Float!
   limit: Float!
   name: String!
   used: Float!
+}
+
+input RequestQuotaChangeInput {
+  limit: Float!
+  name: String!
+  reason: String!
 }
 
 input ResizeInstanceDiskInput {
@@ -2341,6 +2844,14 @@ input UpdateInstanceBackupScheduleInput {
   vmid: Int!
 }
 
+input UpdateMetricAlertChannelInput {
+  enabled: Boolean
+  name: String
+  recipients: [String!]
+  secret: String
+  url: String
+}
+
 input UpdateQueueWebhookInput {
   enabled: Boolean
   headers: [WebhookHeaderInput!]
@@ -2473,8 +2984,8 @@ input WorkerInput {
   imagePullSecrets: [String!]
   memoryMb: Int!
   name: String!
-  replicas: Int
   paused: Boolean
+  replicas: Int
 }
 
 type WorkerLogs {
@@ -2520,6 +3031,13 @@ enum WorkerStatus {
 type WorkersResult {
   items: [Worker!]!
   total: Int!
+}
+
+type WorkloadIdentity {
+  buckets: [ObjectStorageKeyBucket!]!
+  enabled: Boolean!
+  image: String
+  lastUsedAt: String
 }
 
 type WorkloadLogLine {
