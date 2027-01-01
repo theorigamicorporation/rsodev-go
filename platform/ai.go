@@ -80,6 +80,13 @@ type AIAPIKey struct {
 	CreatedAt  string   `json:"createdAt"`
 	ExpiresAt  *string  `json:"expiresAt"`
 	LastUsedAt *string  `json:"lastUsedAt"`
+	// MonthlyTokenLimit is how many tokens the key may use in a calendar
+	// month (UTC); nil for no limit of its own. The tenant's aiTokens quota
+	// holds either way.
+	MonthlyTokenLimit *float64 `json:"monthlyTokenLimit"`
+	// TokensThisMonth is what was used under the key's name this month; nil
+	// when it cannot be read.
+	TokensThisMonth *float64 `json:"tokensThisMonth"`
 }
 
 // AIAPIKeySecret is a new key with its secret, which the platform shows
@@ -98,9 +105,12 @@ type AIAPIKeyInput struct {
 	Models []string
 	// ExpiresAt is when the key stops working; the zero time means never.
 	ExpiresAt time.Time
+	// MonthlyTokenLimit is how many tokens the key may use in a calendar
+	// month; zero means no limit.
+	MonthlyTokenLimit float64
 }
 
-const aiAPIKeyFields = `id name preview models createdBy createdAt expiresAt lastUsedAt`
+const aiAPIKeyFields = `id name preview models createdBy createdAt expiresAt lastUsedAt monthlyTokenLimit tokensThisMonth`
 
 // ListAIAPIKeys lists the tenant's inference keys. A revoked key is not
 // listed.
@@ -128,8 +138,9 @@ func (c *Client) FindAIAPIKey(ctx context.Context, id string) (*AIAPIKey, error)
 }
 
 // CreateAIAPIKey creates an inference key. The secret is in the answer and
-// cannot be read again. A key cannot be changed afterwards: revoke it and
-// create another.
+// cannot be read again. Of a key only its token limit can be changed
+// afterwards (SetAIAPIKeyTokenLimit): revoke it and create another for the
+// rest.
 func (c *Client) CreateAIAPIKey(ctx context.Context, in AIAPIKeyInput) (*AIAPIKeySecret, error) {
 	input := map[string]any{"name": in.Name}
 	if len(in.Models) > 0 {
@@ -137,6 +148,9 @@ func (c *Client) CreateAIAPIKey(ctx context.Context, in AIAPIKeyInput) (*AIAPIKe
 	}
 	if !in.ExpiresAt.IsZero() {
 		input["expiresAt"] = in.ExpiresAt.UTC().Format(time.RFC3339)
+	}
+	if in.MonthlyTokenLimit > 0 {
+		input["monthlyTokenLimit"] = in.MonthlyTokenLimit
 	}
 	var out struct {
 		Created AIAPIKeySecret `json:"createAiApiKey"`
@@ -146,6 +160,62 @@ func (c *Client) CreateAIAPIKey(ctx context.Context, in AIAPIKeyInput) (*AIAPIKe
 		return nil, err
 	}
 	return &out.Created, nil
+}
+
+// SetAIAPIKeyTokenLimit changes how many tokens a key may use in a calendar
+// month; zero takes the limit away. The key itself stays the same.
+func (c *Client) SetAIAPIKeyTokenLimit(ctx context.Context, id string, limit float64) (*AIAPIKey, error) {
+	variables := map[string]any{"id": id, "limit": nil}
+	if limit > 0 {
+		variables["limit"] = limit
+	}
+	var out struct {
+		Key AIAPIKey `json:"setAiApiKeyTokenLimit"`
+	}
+	if err := c.Do(ctx, `mutation($id: ID!, $limit: Float) { setAiApiKeyTokenLimit(id: $id, monthlyTokenLimit: $limit) { `+aiAPIKeyFields+` } }`, variables, &out); err != nil {
+		return nil, err
+	}
+	return &out.Key, nil
+}
+
+// AIModelTokenLimit is a limit the tenant set for one model, in tokens of a
+// calendar month (UTC), beneath its aiTokens quota.
+type AIModelTokenLimit struct {
+	// Model is the name the model is metered under: "qwen3" is "qwen3:latest".
+	Model string  `json:"model"`
+	Limit float64 `json:"limit"`
+	// Used is this month's tokens of the model.
+	Used float64 `json:"used"`
+}
+
+// ListAIModelTokenLimits lists the models the tenant set a limit for.
+func (c *Client) ListAIModelTokenLimits(ctx context.Context) ([]AIModelTokenLimit, error) {
+	var out struct {
+		Limits []AIModelTokenLimit `json:"aiModelTokenLimits"`
+	}
+	err := c.Do(ctx, `query { aiModelTokenLimits { model limit used } }`, nil, &out)
+	return out.Limits, err
+}
+
+// SetAIModelTokenLimit limits the tokens the tenant may use of one model in a
+// calendar month; zero switches the model off for the tenant. It returns the
+// limits there are then.
+func (c *Client) SetAIModelTokenLimit(ctx context.Context, model string, limit float64) ([]AIModelTokenLimit, error) {
+	return c.setAIModelTokenLimit(ctx, model, limit)
+}
+
+// RemoveAIModelTokenLimit takes the limit of a model away. It succeeds when
+// there was none.
+func (c *Client) RemoveAIModelTokenLimit(ctx context.Context, model string) ([]AIModelTokenLimit, error) {
+	return c.setAIModelTokenLimit(ctx, model, nil)
+}
+
+func (c *Client) setAIModelTokenLimit(ctx context.Context, model string, limit any) ([]AIModelTokenLimit, error) {
+	var out struct {
+		Limits []AIModelTokenLimit `json:"setAiModelTokenLimit"`
+	}
+	err := c.Do(ctx, `mutation($model: String!, $limit: Float) { setAiModelTokenLimit(model: $model, limit: $limit) { model limit used } }`, map[string]any{"model": model, "limit": limit}, &out)
+	return out.Limits, err
 }
 
 // RevokeAIAPIKey revokes a key by its id: it stops working at once and its

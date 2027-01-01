@@ -11,6 +11,14 @@ const (
 	// DNSRecordMX is for zones of the tenant's own only. The content is a
 	// priority and a mail host: "10 mail.example.com".
 	DNSRecordMX = "MX"
+	// DNSRecordSRV is for zones of the tenant's own only. The name starts with
+	// a service and a protocol (_sip._tcp); the content is a priority, a
+	// weight, a port and a target: "10 5 5060 sip.example.com".
+	DNSRecordSRV = "SRV"
+	// DNSRecordCAA is for zones of the tenant's own only. The content is flags
+	// (0 or 128), a tag and a value: 0 issue "ca.example.net". It can stop
+	// the platform from getting certificates for the name.
+	DNSRecordCAA = "CAA"
 )
 
 // States of a DNS zone.

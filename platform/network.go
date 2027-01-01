@@ -278,6 +278,13 @@ const (
 	MiddlewareRedirectRegex  = "redirectRegex"
 	MiddlewareRedirectScheme = "redirectScheme"
 	MiddlewareStripPrefix    = "stripPrefix"
+	// MiddlewareIPAllowList lets only the listed addresses through. For a
+	// host behind another proxy that is the proxy's address.
+	MiddlewareIPAllowList = "ipAllowList"
+	MiddlewareRateLimit   = "rateLimit"
+	MiddlewareHeaders     = "headers"
+	// MiddlewareCompress needs no settings.
+	MiddlewareCompress = "compress"
 )
 
 // BasicAuth asks for a username and a password. The password is only sent,
@@ -306,6 +313,71 @@ type StripPrefix struct {
 	Prefixes []string `json:"prefixes"`
 }
 
+// IPAllowList lets only the listed addresses through; others get 403.
+type IPAllowList struct {
+	// SourceRanges are addresses or ranges, such as "198.51.100.0/24".
+	SourceRanges []string `json:"sourceRanges"`
+}
+
+// RateLimit limits how many requests one address may make; the rest get 429.
+type RateLimit struct {
+	// Average is how many requests an address may make in a period.
+	Average int `json:"average"`
+	// PeriodSeconds is 1 to 3600; zero takes one second.
+	PeriodSeconds int `json:"periodSeconds,omitempty"`
+	// Burst is how many may come at once; zero takes Average.
+	Burst int `json:"burst,omitempty"`
+}
+
+// Header is a header to set, or with an empty value to remove.
+type Header struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// CORS says which other sites may read the answers.
+type CORS struct {
+	// AllowOrigins are sites such as "https://www.example.com", or "*".
+	AllowOrigins     []string `json:"allowOrigins"`
+	AllowMethods     []string `json:"allowMethods,omitempty"`
+	AllowHeaders     []string `json:"allowHeaders,omitempty"`
+	ExposeHeaders    []string `json:"exposeHeaders,omitempty"`
+	AllowCredentials bool     `json:"allowCredentials,omitempty"`
+	MaxAgeSeconds    *int     `json:"maxAgeSeconds,omitempty"`
+}
+
+// SecurityHeaders are protective headers of the answers. What is left out is
+// not set.
+type SecurityHeaders struct {
+	// HSTSSeconds is how long browsers use only https for the host.
+	HSTSSeconds           int  `json:"hstsSeconds,omitempty"`
+	HSTSIncludeSubdomains bool `json:"hstsIncludeSubdomains,omitempty"`
+	// HSTSPreload is hard to undo once browsers have listed the host.
+	HSTSPreload bool `json:"hstsPreload,omitempty"`
+	// FrameOptions is "DENY" or "SAMEORIGIN".
+	FrameOptions          *string `json:"frameOptions,omitempty"`
+	ContentTypeNosniff    bool    `json:"contentTypeNosniff,omitempty"`
+	ReferrerPolicy        *string `json:"referrerPolicy,omitempty"`
+	ContentSecurityPolicy *string `json:"contentSecurityPolicy,omitempty"`
+	PermissionsPolicy     *string `json:"permissionsPolicy,omitempty"`
+}
+
+// Headers sets or removes headers of requests and answers. Whoever can see
+// the middleware can read the values: they are no place for a secret.
+type Headers struct {
+	Request  []Header         `json:"request,omitempty"`
+	Response []Header         `json:"response,omitempty"`
+	CORS     *CORS            `json:"cors,omitempty"`
+	Security *SecurityHeaders `json:"security,omitempty"`
+}
+
+// Compress compresses answers for browsers that accept it.
+type Compress struct {
+	// MinResponseBodyBytes: smaller answers are sent as they are; nil takes
+	// the platform's default.
+	MinResponseBodyBytes *int `json:"minResponseBodyBytes,omitempty"`
+}
+
 // Middleware changes requests on their way through an ingress route. Type
 // says which one of the settings applies.
 type Middleware struct {
@@ -315,6 +387,10 @@ type Middleware struct {
 	RedirectRegex  *RedirectRegex  `json:"redirectRegex,omitempty"`
 	RedirectScheme *RedirectScheme `json:"redirectScheme,omitempty"`
 	StripPrefix    *StripPrefix    `json:"stripPrefix,omitempty"`
+	IPAllowList    *IPAllowList    `json:"ipAllowList,omitempty"`
+	RateLimit      *RateLimit      `json:"rateLimit,omitempty"`
+	Headers        *Headers        `json:"headers,omitempty"`
+	Compress       *Compress       `json:"compress,omitempty"`
 }
 
 type middlewareWire struct {
@@ -323,13 +399,18 @@ type middlewareWire struct {
 	RedirectRegex  *RedirectRegex  `json:"redirectRegex"`
 	RedirectScheme *RedirectScheme `json:"redirectScheme"`
 	StripPrefix    *StripPrefix    `json:"stripPrefix"`
+	IPAllowList    *IPAllowList    `json:"ipAllowList"`
+	RateLimit      *RateLimit      `json:"rateLimit"`
+	Headers        *Headers        `json:"headers"`
+	Compress       *Compress       `json:"compress"`
 }
 
 func (w middlewareWire) middleware() Middleware {
-	return Middleware{Name: w.Name, Type: w.Type, RedirectRegex: w.RedirectRegex, RedirectScheme: w.RedirectScheme, StripPrefix: w.StripPrefix}
+	return Middleware{Name: w.Name, Type: w.Type, RedirectRegex: w.RedirectRegex, RedirectScheme: w.RedirectScheme, StripPrefix: w.StripPrefix,
+		IPAllowList: w.IPAllowList, RateLimit: w.RateLimit, Headers: w.Headers, Compress: w.Compress}
 }
 
-const middlewareFields = `name type redirectRegex { regex replacement permanent } redirectScheme { scheme port permanent } stripPrefix { prefixes }`
+const middlewareFields = `name type redirectRegex { regex replacement permanent } redirectScheme { scheme port permanent } stripPrefix { prefixes } ipAllowList { sourceRanges } rateLimit { average periodSeconds burst } headers { request { name value } response { name value } cors { allowOrigins allowMethods allowHeaders exposeHeaders allowCredentials maxAgeSeconds } security { hstsSeconds hstsIncludeSubdomains hstsPreload frameOptions contentTypeNosniff referrerPolicy contentSecurityPolicy permissionsPolicy } } compress { minResponseBodyBytes }`
 
 // MiddlewaresPage returns one page of the tenant's middlewares.
 func (c *Client) MiddlewaresPage(ctx context.Context, o ListOptions) (*Page[Middleware], error) {

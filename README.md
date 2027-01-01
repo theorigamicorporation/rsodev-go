@@ -180,15 +180,17 @@ _, err = acme.CreateBucket(ctx, "assets")
 
 | Product | Operations |
 |---|---|
-| Apps | `ListApps`, `GetApp`, `FindApp`, `CreateApp`, `UpdateApp`, `DeleteApp`, `AppLogs`, `WaitAppReady` |
+| Apps | `ListApps`, `GetApp`, `FindApp`, `CreateApp`, `UpdateApp`, `DeleteApp`, `AppLogs`, `WaitAppReady`; revisions (`ListAppRevisions`, `SetAppTraffic`) |
+| Bucket access without a key, for an app, a worker or a scheduled job | `GetBucketAccess`, `EnableBucketAccess`, `SetBucketAccess`, `DisableBucketAccess` |
 | Instances | `ListInstances`, `GetInstance`, `FindInstanceByName`, `ListInstanceTemplates`, `CreateInstance`, `CreateInstanceAndWait`, `StartInstance`, `StopInstance`, `RebootInstance`, `ResizeInstance`, `ResizeInstanceDisk`, `DeleteInstance`, `WaitInstanceStatus`; background tasks (`ListTasks`, `WaitForTask`) |
 | Instance disks | `ListInstanceDisks`, `AttachInstanceVolume`, `DetachInstanceVolume`, `MoveInstanceVolume`, `DeleteInstanceVolume` |
 | Instance firewall | `GetInstanceFirewall`, `SetInstanceFirewallOptions`, `AddFirewallRule`, `UpdateFirewallRule`, `MoveFirewallRule`, `DeleteFirewallRule` |
+| Instance snapshots and images | `ListInstanceSnapshots`, `CreateInstanceSnapshot`, `RollbackInstanceSnapshot`, `DeleteInstanceSnapshot`; `ListInstanceImages`, `CreateInstanceImage`, `DeleteInstanceImage` |
 | Instance backup schedules | `ListInstanceBackupSchedules`, `CreateInstanceBackupSchedule`, `UpdateInstanceBackupSchedule`, `DeleteInstanceBackupSchedule` |
-| Metric alerts | `ListMetricAlertRules`, `GetMetricAlertRule`, `CreateMetricAlertRule`, `UpdateMetricAlertRule`, `DeleteMetricAlertRule` |
-| PostgreSQL | `ListPostgresClusters`, `GetPostgresCluster`, `CreatePostgresCluster`, `UpdatePostgresCluster`, `DeletePostgresCluster`, `WaitPostgresClusterReady`, databases (`ListPostgresDatabases`, `CreatePostgresDatabase`, `UpdatePostgresDatabase`, `DeletePostgresDatabase`), backups (`GetPostgresBackups`, `EnablePostgresBackups`, `SetPostgresBackupSchedule`, `RemovePostgresBackupSchedule`, `BackupPostgresCluster`, `RestorePostgresCluster`) |
+| Metric alerts | `ListMetricAlertRules`, `GetMetricAlertRule`, `CreateMetricAlertRule`, `UpdateMetricAlertRule`, `DeleteMetricAlertRule`; notification channels (`ListMetricAlertChannels`, `GetMetricAlertChannel`, `CreateMetricAlertChannel`, `UpdateMetricAlertChannel`, `TestMetricAlertChannel`, `DeleteMetricAlertChannel`) |
+| PostgreSQL | `ListPostgresClusters`, `GetPostgresCluster`, `CreatePostgresCluster`, `UpdatePostgresCluster`, `DeletePostgresCluster`, `WaitPostgresClusterReady`, databases (`ListPostgresDatabases`, `CreatePostgresDatabase`, `UpdatePostgresDatabase`, `DeletePostgresDatabase`), backups (`GetPostgresBackups`, `EnablePostgresBackups`, `SetPostgresBackupSchedule`, `RemovePostgresBackupSchedule`, `BackupPostgresCluster`, `RestorePostgresCluster`), `ListPostgresVersions`, connection pooling (`GetPostgresPooling`, `SetPostgresPooler`, `RemovePostgresPooler`) |
 | Caches | `GetCacheOptions`, `ListCaches`, `GetCache`, `GetCacheMemory`, `CreateCache`, `UpdateCache`, `RestartCache`, `RotateCachePassword`, `DeleteCache`, `WaitCacheReady` |
-| Object storage | `ListBuckets`, `FindBucket`, `CreateBucket`, `DeleteBucket`, `ObjectStorageInfo`, access keys (`ListStorageKeys`, `CreateStorageKey`, `DeleteStorageKey`), bucket notifications (`ListBucketNotifications`, `CreateBucketNotification`, `DeleteBucketNotification`) |
+| Object storage | `ListBuckets`, `FindBucket`, `CreateBucket`, `CreateBucketWithObjectLock`, `DeleteBucket`, `ObjectStorageInfo`, settings (`GetBucketSettings`, `SetBucketVersioning`, `SetBucketPublicRead`, `SetBucketLifecycleRules`, `SetBucketCORSRules`, `SetBucketDefaultRetention`), access keys (`ListStorageKeys`, `CreateStorageKey`, `CreateScopedStorageKey`, `DeleteStorageKey`), bucket notifications (`ListBucketNotifications`, `CreateBucketNotification`, `DeleteBucketNotification`) |
 | Queues and topics | `CreateQueue`, `ListQueues`, `GetQueue`, `PurgeQueue`, `DeleteQueue`, `CreateTopic`, `SubscribeQueue`, credentials, `Publish`, `PublishToTopic`, `Receive`, waiters |
 | Webhooks | `ListWebhooks`, `GetWebhook`, `CreateWebhook`, `UpdateWebhook`, `ResumeWebhook`, `DeleteWebhook` |
 | Scheduled jobs | `ListScheduledJobs`, `GetScheduledJob`, `CreateScheduledJob`, `UpdateScheduledJob`, `SetScheduledJobSuspended`, `RunScheduledJob`, `ListScheduledJobRuns`, `ScheduledJobLogs`, `DeleteScheduledJob` |
@@ -205,9 +207,11 @@ _, err = acme.CreateBucket(ctx, "assets")
 | Volumes | `ListVolumes`, `CreateVolume`, `DeleteVolume` |
 | Access | service accounts, roles, `ListPrincipals`, `SetPrincipalAccess` (per-object scopes), `GrantPermissions`, `RevokePermissions`, resource labels |
 | Organisations | `CreateTenant`, `TenantCreationQuota`, `GetTenant`, `ListTenants`, `TenantStatus`, `WaitForTenant`, `DeleteTenant`, `TenantDeletionBlockers`, `ForTenant` |
-| Account | `Me`, `Permissions`, `Quota`, `PlatformEvents` |
-| AI models | `ListAIModels`, `GetAIModel`, `Chat` (streaming) |
-| Inference API keys | `ListAIAPIKeys`, `FindAIAPIKey`, `CreateAIAPIKey`, `RevokeAIAPIKey` |
+| Account | `Me`, `Permissions`, `PlatformEvents` |
+| Quotas | `Quota`, `ListQuotaChanges`, `PreviewQuotaChange`, `RequestQuotaChange`, `WithdrawQuotaChange` |
+| Marketplace | `ListMarketplaceApps`, `ListMarketplaceInstances`, `GetMarketplaceInstance`, `InstallMarketplaceApp`, `WaitMarketplaceInstanceReady`, `ChangeMarketplacePlan`, `AttachMarketplaceDomain`, `DetachMarketplaceDomain`, `TerminateMarketplaceInstance`, `RestoreMarketplaceInstance` |
+| AI models | `ListAIModels`, `GetAIModel`, `Chat` (streaming), monthly token limits (`ListAIModelTokenLimits`, `SetAIModelTokenLimit`, `RemoveAIModelTokenLimit`) |
+| Inference API keys | `ListAIAPIKeys`, `FindAIAPIKey`, `CreateAIAPIKey`, `SetAIAPIKeyTokenLimit`, `RevokeAIAPIKey` |
 
 Operations marked preview are not switched on everywhere yet: where they are
 not, `ExposuresAvailable` and `DomainsAvailable` answer false and the other

@@ -33,6 +33,10 @@ type MetricAlertRuleInput struct {
 	Threshold       float64 `json:"threshold"`
 	DurationMinutes int     `json:"durationMinutes"`
 	Enabled         bool    `json:"enabled"`
+	// ChannelIDs names the channels (ListMetricAlertChannels) told when the
+	// rule starts and stops firing. Nil is none for a new rule and keeps those
+	// of an existing one; an empty list removes them.
+	ChannelIDs []string `json:"channelIds,omitzero"`
 }
 
 // MetricAlertRule is a rule of the tenant.
@@ -53,7 +57,7 @@ type MetricAlertRule struct {
 	UpdatedAt       string   `json:"updatedAt"`
 }
 
-const metricAlertRuleFields = `id name kind resourceId metric unit threshold durationMinutes enabled state stateSince lastValue lastEvaluatedAt lastError lastFiredAt createdBy createdAt updatedAt`
+const metricAlertRuleFields = `id name kind resourceId metric unit threshold durationMinutes enabled channelIds state stateSince lastValue lastEvaluatedAt lastError lastFiredAt createdBy createdAt updatedAt`
 
 // ListMetricAlertRules lists the tenant's metric alert rules, oldest first.
 func (c *Client) ListMetricAlertRules(ctx context.Context) ([]MetricAlertRule, error) {

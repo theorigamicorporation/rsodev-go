@@ -51,6 +51,11 @@ type QuotaUsage struct {
 	Name  string  `json:"name"`
 	Used  float64 `json:"used"`
 	Limit float64 `json:"limit"`
+	// DefaultLimit is what a tenant without a limit of its own has.
+	DefaultLimit float64 `json:"defaultLimit"`
+	// AutomaticUpTo is the highest limit RequestQuotaChange sets at once; nil
+	// when any raise waits for approval.
+	AutomaticUpTo *float64 `json:"automaticUpTo"`
 }
 
 // Quota returns the tenant's usage against its quotas.
@@ -58,7 +63,7 @@ func (c *Client) Quota(ctx context.Context) ([]QuotaUsage, error) {
 	var out struct {
 		Quota []QuotaUsage `json:"quota"`
 	}
-	err := c.Do(ctx, `query { quota { name used limit } }`, nil, &out)
+	err := c.Do(ctx, `query { quota { name used limit defaultLimit automaticUpTo } }`, nil, &out)
 	return out.Quota, err
 }
 
