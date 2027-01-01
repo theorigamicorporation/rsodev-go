@@ -41,6 +41,10 @@ func TestTokenLimitOfAKey(t *testing.T) {
 	if _, err := c.SetAIAPIKeyTokenLimit(ctx, "k", 0); err != nil || (*sent)["limit"] != nil {
 		t.Fatalf("no limit is sent as null: %v %v", *sent, err)
 	}
+	// A mistake is the platform's to refuse: it does not take the limit away.
+	if _, err := c.SetAIAPIKeyTokenLimit(ctx, "k", -5); err != nil || (*sent)["limit"] != float64(-5) {
+		t.Fatalf("a negative limit: %v %v", *sent, err)
+	}
 	// Zero switches a model off; taking the limit away is another call.
 	if _, err := c.SetAIModelTokenLimit(ctx, "qwen3", 0); err != nil || (*sent)["limit"] != float64(0) {
 		t.Fatalf("zero: %v %v", *sent, err)

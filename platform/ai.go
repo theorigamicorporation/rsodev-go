@@ -149,7 +149,7 @@ func (c *Client) CreateAIAPIKey(ctx context.Context, in AIAPIKeyInput) (*AIAPIKe
 	if !in.ExpiresAt.IsZero() {
 		input["expiresAt"] = in.ExpiresAt.UTC().Format(time.RFC3339)
 	}
-	if in.MonthlyTokenLimit > 0 {
+	if in.MonthlyTokenLimit != 0 { // the platform refuses a negative one
 		input["monthlyTokenLimit"] = in.MonthlyTokenLimit
 	}
 	var out struct {
@@ -166,7 +166,7 @@ func (c *Client) CreateAIAPIKey(ctx context.Context, in AIAPIKeyInput) (*AIAPIKe
 // month; zero takes the limit away. The key itself stays the same.
 func (c *Client) SetAIAPIKeyTokenLimit(ctx context.Context, id string, limit float64) (*AIAPIKey, error) {
 	variables := map[string]any{"id": id, "limit": nil}
-	if limit > 0 {
+	if limit != 0 { // the platform refuses a negative one
 		variables["limit"] = limit
 	}
 	var out struct {
