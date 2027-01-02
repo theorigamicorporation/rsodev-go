@@ -335,6 +335,8 @@ func everyOperation(ctx context.Context, c *Client) {
 	_ = c.DeleteDNSZone(ctx, "example.com")
 
 	_, _ = c.ExposuresAvailable(ctx)
+	_, _ = c.ExposureAppTargetsAvailable(ctx)
+	_, _ = c.ExposeHost(ctx, ExposeHostInput{Host: "www.example.com", Target: ExposureTarget{App: "web"}})
 	_, _ = c.ExposuresPage(ctx, "team", ListOptions{Limit: 10, Search: "shop"})
 	_, _ = c.ListExposures(ctx, "")
 	_, _ = c.GetExposure(ctx, "shop.example.com", "team")

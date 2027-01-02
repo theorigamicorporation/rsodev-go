@@ -819,6 +819,7 @@ type Exposure {
   host: String!
   managedByPlatform: Boolean!
   namespace: String!
+  pendingReason: String
   proxied: Boolean
   replacedRecords: [ExposureReplacedRecord!]!
   status: ExposureStatus!
@@ -826,6 +827,7 @@ type Exposure {
   targetOutOfRange: Boolean!
   tls: ExposureTls!
   updatedAt: String!
+  waitingForDns: Boolean!
 }
 
 input ExposureBasicAuthInput {
@@ -857,16 +859,18 @@ enum ExposureStatus {
 
 type ExposureTarget {
   address: String!
+  app: String
   insecureSkipVerify: Boolean!
   port: Int!
   scheme: ExposureScheme!
 }
 
 input ExposureTargetInput {
-  address: String!
+  address: String
+  app: String
   insecureSkipVerify: Boolean
-  port: Int!
-  scheme: ExposureScheme!
+  port: Int
+  scheme: ExposureScheme
 }
 
 enum ExposureTls {
@@ -1999,6 +2003,7 @@ type Query {
   domains: [Domain!]!
   domainsAvailable: Boolean!
   exposure(host: String!, namespace: String): Exposure!
+  exposureAppTargetsAvailable: Boolean!
   exposures(list: List, namespace: String): ExposureListResult!
   exposuresAvailable: Boolean!
   externalService(id: ID!): ExternalService!

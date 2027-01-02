@@ -22,6 +22,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Hosts published for an app, also under a domain of the tenant's own:
+  `ExposureTarget.App`, `ExposureAppTargetsAvailable`, and why a host is not
+  active yet: `Exposure.WaitingForDNS` and `Exposure.PendingReason`.
 - `platform` package: a client for the RSO Cloud platform API.
 - Sign-in with a service account, a ready access token, or a person's
   session (device sign-in with renewal).
