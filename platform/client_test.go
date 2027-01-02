@@ -168,3 +168,39 @@ func TestWaitForTask(t *testing.T) {
 		t.Fatalf("task=%+v err=%v calls=%d", task, err, calls)
 	}
 }
+
+func TestWaitForTaskThatIsNotKnown(t *testing.T) {
+	g := newGateway(t)
+	there := false
+	g.handle = func(_ string, _ map[string]any) (any, string, string) {
+		instances := []any{}
+		if there {
+			instances = append(instances, map[string]any{"vmid": 7, "name": "web"})
+		}
+		return map[string]any{"taskProgress": nil, "createInstance": "t1", "instances": map[string]any{"items": instances, "total": len(instances)}}, "", ""
+	}
+	ctx := context.Background()
+	if task, err := g.client().WaitForTask(ctx, "t1", time.Millisecond); task != nil || !errors.Is(err, ErrTaskUnknown) || !strings.Contains(err.Error(), "t1") {
+		t.Fatalf("a lost task is no success: %+v %v", task, err)
+	}
+	if instance, err := g.client().CreateInstanceAndWait(ctx, CreateInstanceInput{Name: "web"}); instance != nil || !errors.Is(err, ErrTaskUnknown) {
+		t.Fatalf("no instance: %+v %v", instance, err)
+	}
+	there = true
+	if instance, err := g.client().CreateInstanceAndWait(ctx, CreateInstanceInput{Name: "web"}); err != nil || instance.ID != 7 {
+		t.Fatalf("the instance is there: %+v %v", instance, err)
+	}
+}
+
+func TestListVolumesLeavesOutDisksOfInstances(t *testing.T) {
+	g := newGateway(t)
+	g.handle = func(string, map[string]any) (any, string, string) {
+		return map[string]any{"volumes": map[string]any{"items": []any{
+			map[string]any{"kind": "INSTANCE_DISK", "name": "vm-7-disk-0"}, map[string]any{"kind": "KUBERNETES", "name": "uploads", "sizeGb": 10},
+		}}}, "", ""
+	}
+	volumes, err := g.client().ListVolumes(context.Background())
+	if err != nil || len(volumes) != 1 || volumes[0].Name != "uploads" || volumes[0].SizeGB != 10 {
+		t.Fatalf("%+v %v", volumes, err)
+	}
+}
