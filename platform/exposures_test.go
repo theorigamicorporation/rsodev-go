@@ -299,3 +299,25 @@ func TestWorkloadIdentityScope(t *testing.T) {
 		t.Fatalf("want no scope, then the one set: %v %v", scopes, present)
 	}
 }
+
+func TestExposeHostForAnApp(t *testing.T) {
+	g := newGateway(t)
+	var target map[string]any
+	g.handle = func(_ string, v map[string]any) (any, string, string) {
+		input, _ := v["input"].(map[string]any)
+		target, _ = input["target"].(map[string]any)
+		return map[string]any{"exposeHost": map[string]any{"host": "www.example.com", "status": "PENDING", "pendingReason": nil, "waitingForDns": true,
+			"dnsTarget": []string{"edge.example.net"},
+			"target":    map[string]any{"app": "web", "address": "web.apps.example.net", "port": 443, "scheme": "HTTPS", "insecureSkipVerify": false}}}, "", ""
+	}
+	c, ctx := g.client(), context.Background()
+	got, err := c.ExposeHost(ctx, ExposeHostInput{Host: "www.example.com", Target: ExposureTarget{App: "web"}})
+	if err != nil || got.Target.App != "web" || got.Target.Port != 443 || !got.WaitingForDNS || got.PendingReason != nil {
+		t.Fatalf("%+v %v", got, err)
+	}
+	// What was read can be sent again: the address of the app is not the
+	// caller's to give.
+	if _, err := c.ExposeHost(ctx, ExposeHostInput{Host: "www.example.com", Target: *got.Target}); err != nil || len(target) != 1 || target["app"] != "web" {
+		t.Fatalf("target %v, %v", target, err)
+	}
+}

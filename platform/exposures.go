@@ -22,8 +22,16 @@ const (
 	ExposureActive  = "ACTIVE"
 )
 
-// ExposureTarget is where the traffic of a published host goes.
+// ExposureTarget is where the traffic of a published host goes: to an app, or
+// to an address with its port and scheme.
 type ExposureTarget struct {
+	// App is the name of an app, which has to be public. When publishing,
+	// the other fields are then not sent; in an answer they are the app's own
+	// public address. Empty for an address.
+	//
+	// The app is asked with its own host name. The name the visitor used is
+	// in the header X-Forwarded-Host.
+	App string `json:"app,omitempty"`
 	// Address is an IPv4 address in the tenant's own private network.
 	Address string `json:"address"`
 	Port    int    `json:"port"`
@@ -53,7 +61,15 @@ type Exposure struct {
 	// Namespace holds the host: the tenant's id for a tenant.
 	Namespace string `json:"namespace"`
 	Status    string `json:"status"`
-	TLS       string `json:"tls"`
+	// PendingReason says why a pending host does not become active until it
+	// is published again, and what to do. Nil while the platform is working
+	// on it. It is text for people: its wording may change.
+	PendingReason *string `json:"pendingReason"`
+	// WaitingForDNS is true while a host of a domain of the tenant's own is
+	// not pointed at DNSTarget, or at something else besides. The platform
+	// looks for the record by itself, and then obtains the certificate.
+	WaitingForDNS bool   `json:"waitingForDns"`
+	TLS           string `json:"tls"`
 	// DNSManaged is true when the platform keeps the host's DNS record.
 	DNSManaged bool `json:"dnsManaged"`
 	// DNSTarget is what to point the host at in a DNS of your own: a host
@@ -81,7 +97,7 @@ type Exposure struct {
 	UpdatedAt         string                   `json:"updatedAt"`
 }
 
-const exposureFields = `host namespace status tls dnsManaged dnsTarget domain domainVerified target { address port scheme insecureSkipVerify } targetOutOfRange proxied replacedRecords { type name content removedAt } managedByPlatform basicAuthUser createdAt createdBy updatedAt`
+const exposureFields = `host namespace status pendingReason waitingForDns tls dnsManaged dnsTarget domain domainVerified target { app address port scheme insecureSkipVerify } targetOutOfRange proxied replacedRecords { type name content removedAt } managedByPlatform basicAuthUser createdAt createdBy updatedAt`
 
 // ExposureBasicAuth makes visitors of a host sign in.
 type ExposureBasicAuth struct {
@@ -112,12 +128,19 @@ type ExposeHostInput struct {
 	TakeOver  bool
 }
 
-func (in ExposeHostInput) variable() map[string]any {
-	target := map[string]any{"address": in.Target.Address, "port": in.Target.Port, "scheme": in.Target.Scheme}
-	if in.Target.InsecureSkipVerify != nil {
-		target["insecureSkipVerify"] = *in.Target.InsecureSkipVerify
+func (t ExposureTarget) variable() map[string]any {
+	if t.App != "" {
+		return map[string]any{"app": t.App}
 	}
-	input := map[string]any{"host": in.Host, "target": target}
+	target := map[string]any{"address": t.Address, "port": t.Port, "scheme": t.Scheme}
+	if t.InsecureSkipVerify != nil {
+		target["insecureSkipVerify"] = *t.InsecureSkipVerify
+	}
+	return target
+}
+
+func (in ExposeHostInput) variable() map[string]any {
+	input := map[string]any{"host": in.Host, "target": in.Target.variable()}
 	if in.TLS != "" {
 		input["tls"] = in.TLS
 	}
@@ -145,6 +168,16 @@ func (c *Client) ExposuresAvailable(ctx context.Context) (bool, error) {
 		Available bool `json:"exposuresAvailable"`
 	}
 	err := c.Do(ctx, `query { exposuresAvailable }`, nil, &out)
+	return out.Available, err
+}
+
+// ExposureAppTargetsAvailable reports whether a host can be published for an
+// app (ExposureTarget.App), not only for an address.
+func (c *Client) ExposureAppTargetsAvailable(ctx context.Context) (bool, error) {
+	var out struct {
+		Available bool `json:"exposureAppTargetsAvailable"`
+	}
+	err := c.Do(ctx, `query { exposureAppTargetsAvailable }`, nil, &out)
 	return out.Available, err
 }
 
