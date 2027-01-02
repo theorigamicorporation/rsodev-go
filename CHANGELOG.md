@@ -8,6 +8,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `WaitForTask` fails with `ErrTaskUnknown` for a task the platform does not
+  know. It was reported as finished, whether the work was done or not.
+  `CreateInstanceAndWait` then returns the instance only if it is there.
+- `ListVolumes` no longer lists the disks of instances.
 - `UpdateApp`: an empty, non-nil list (variables, ports, mounts, volumes, pull
   secrets, labels, annotations) removes what the app has. It was left out of
   the request, which keeps it; nil still does.

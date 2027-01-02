@@ -290,17 +290,29 @@ type Volume struct {
 	CreatedAt *string  `json:"createdAt"`
 }
 
-const volumeFields = `id name sizeGb status usedBy deletable createdAt`
+const volumeFields = `id kind name sizeGb status usedBy deletable createdAt`
 
-// ListVolumes lists the tenant's volumes.
+// ListVolumes lists the tenant's volumes: those apps mount. The disks of
+// instances are not among them (ListInstanceDisks).
 func (c *Client) ListVolumes(ctx context.Context) ([]Volume, error) {
 	var out struct {
 		Volumes struct {
-			Items []Volume `json:"items"`
+			Items []struct {
+				Kind string `json:"kind"`
+				Volume
+			} `json:"items"`
 		} `json:"volumes"`
 	}
-	err := c.Do(ctx, `query { volumes { items { `+volumeFields+` } } }`, nil, &out)
-	return out.Volumes.Items, err
+	if err := c.Do(ctx, `query { volumes { items { `+volumeFields+` } } }`, nil, &out); err != nil {
+		return nil, err
+	}
+	volumes := []Volume{}
+	for _, item := range out.Volumes.Items {
+		if item.Kind != "INSTANCE_DISK" {
+			volumes = append(volumes, item.Volume)
+		}
+	}
+	return volumes, nil
 }
 
 // CreateVolume creates a volume apps can mount.

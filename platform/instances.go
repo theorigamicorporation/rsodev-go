@@ -145,18 +145,23 @@ func (c *Client) CreateInstance(ctx context.Context, in CreateInstanceInput) (st
 }
 
 // CreateInstanceAndWait creates an instance, waits for the background task
-// and returns the instance.
+// and returns the instance. When the platform no longer knows the task, the
+// instance is returned if it is there, and ErrTaskUnknown if not.
 func (c *Client) CreateInstanceAndWait(ctx context.Context, in CreateInstanceInput) (*Instance, error) {
 	task, err := c.CreateInstance(ctx, in)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := c.WaitForTask(ctx, task, 2*time.Second); err != nil {
-		return nil, err
+	_, lost := c.WaitForTask(ctx, task, 2*time.Second)
+	if lost != nil && !errors.Is(lost, ErrTaskUnknown) {
+		return nil, lost
 	}
 	instance, err := c.FindInstanceByName(ctx, in.Name)
 	if err != nil {
 		return nil, err
+	}
+	if instance == nil && lost != nil {
+		return nil, lost
 	}
 	if instance == nil {
 		return nil, errors.New("platform: the instance was created but is not listed yet")

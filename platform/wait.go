@@ -85,8 +85,15 @@ func (c *Client) ListTasks(ctx context.Context) ([]TaskProgress, error) {
 	return out.Tasks, err
 }
 
-// WaitForTask polls a background task until it finishes. A task the platform
-// no longer knows (results expire) is reported as finished without a result.
+// ErrTaskUnknown is what WaitForTask fails with when the platform does not
+// know the task: its record expired, a day after it was last written, or the
+// id is of no task of the tenant. Whether the work was done is then not known:
+// look at what the task was to change.
+var ErrTaskUnknown = errors.New("platform: the platform does not know this task, so how it ended is not known")
+
+// WaitForTask polls a background task until it finishes. A task that failed or
+// was cancelled is an error, and so is one the platform does not know
+// (ErrTaskUnknown).
 func (c *Client) WaitForTask(ctx context.Context, taskID string, interval time.Duration) (*TaskProgress, error) {
 	const q = `query($id: ID!) { taskProgress(taskId: $id) { taskId status progress message result error } }`
 	for {
@@ -97,7 +104,7 @@ func (c *Client) WaitForTask(ctx context.Context, taskID string, interval time.D
 			return nil, err
 		}
 		if out.TaskProgress == nil {
-			return &TaskProgress{TaskID: taskID, Status: "COMPLETED"}, nil
+			return nil, fmt.Errorf("%w (task %s)", ErrTaskUnknown, taskID)
 		}
 		switch out.TaskProgress.Status {
 		case "COMPLETED":
